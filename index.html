@@ -559,7 +559,7 @@ html.light .ptx{color:#2e313a}
 html.light .post.yt .pf .go{color:#c42a3d}
 html.light .post.soop .pf .go{color:#1f62c9}
 html.light .report:hover{border-color:#b9bccb}
-/* ── 일정·소식 잠금: 비밀번호를 넣은 브라우저에서만 보여요 ── */
+/* ── 일정·소식 잠금 ── */
 #title{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body.locked #schedBtn, body.locked #postsBtn{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);color:rgba(255,255,255,.28)}
 body.locked #schedBtn:hover, body.locked #postsBtn:hover{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}
@@ -568,10 +568,10 @@ body.locked .switch a.calsw, body.locked .switch a.calsw.cur{color:rgba(255,255,
 html.light body.locked #schedBtn, html.light body.locked #postsBtn{background:#f2f3f6;border-color:#e6e7ec;color:#b3b6c0}
 html.light body.locked .switch a.calsw, html.light body.locked .switch a.calsw.cur{color:#b3b6c0;background:#f2f3f6;border-color:#e6e7ec}
 .switch + .endnote{margin-top:14px}
-.lockpane{text-align:center;padding:44px 22px 36px}
+.lockpane{text-align:center;padding:44px 22px 36px;word-break:keep-all;overflow-wrap:break-word}
 .lockpane .lki{width:44px;height:44px;margin:0 auto 14px;color:var(--muted)}
 .lockpane h2{margin:0 0 10px;font-size:24px;line-height:1.35;letter-spacing:-.03em;color:var(--ink)}
-.lockpane p{margin:0 auto 22px;max-width:300px;color:var(--muted);font-size:14px;line-height:1.65}
+.lockpane p{margin:0 auto 22px;max-width:320px;text-wrap:balance;color:var(--muted);font-size:14px;line-height:1.65}
 .lockpane .lkgos{display:flex;flex-direction:column;align-items:center;gap:10px}
 .lockpane .lkgo{display:inline-flex;align-items:center;gap:6px;padding:12px 20px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:15px;text-decoration:none}
 .lockpane .lkgo[hidden]{display:none}
@@ -591,12 +591,10 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
 .lkdim{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
 .lkdim[hidden]{display:none}
 .lkbox{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
-.lkbox b{display:block;font-size:16px;margin-bottom:12px}
-.lkbox input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:inherit;font-size:16px}
+.lkbox input{-webkit-text-security:disc;text-security:disc;width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:inherit;font-size:16px}
 .lkbox .row{display:flex;gap:8px;margin-top:12px}
 .lkbox button{flex:1;padding:10px;border-radius:10px;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:var(--panel-2);color:var(--ink)}
 .lkbox button.ok{background:var(--accent);color:#fff}
-.lkbox small{display:block;min-height:1.2em;margin-top:10px;color:#ff8a9a;font-size:13px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -721,10 +719,8 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
 </main>
 <div class="lkdim" id="lkDim" hidden>
   <form class="lkbox" id="lkForm">
-    <b>비밀번호</b>
-    <input type="password" id="lkPw" autocomplete="current-password">
-    <div class="row"><button type="button" id="lkCancel">닫기</button><button type="submit" class="ok">열기</button></div>
-    <small id="lkMsg"></small>
+    <input type="text" id="lkPw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="입력">
+    <div class="row"><button type="button" id="lkCancel">닫기</button><button type="submit" class="ok" id="lkOk">열기</button></div>
   </form>
 </div>
 
@@ -744,9 +740,9 @@ var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 
 // ── 일정·소식 잠금 ──
-// 일정·메모·소식은 비밀번호로 암호화돼서 올라와요 (build.py의 SITE_PASSWORD → 데이터의 sec 칸).
+// 일정·메모·소식은 암호화돼서 올라와요 (데이터의 sec 칸).
 // 멤버 목록·라이브·멤버 사진·크루 다시보기는 공개 그대로예요.
-// 크루 이름(제목)을 5번 연속 누르면 비밀번호 창이 나와요. 한 번 넣으면 이 브라우저에서는 계속 열려요.
+// 크루 이름(제목)을 5번 연속 누르면 입력 창이 나와요. 한 번 맞게 넣으면 이 브라우저에서는 계속 열려요. 틀리면 창만 닫혀요.
 // 주소 끝에 #logout 을 붙이면 이 브라우저에서 다시 잠겨요. LOCK_SALT·LOCK_ITER는 build.py와 같아야 해요.
 var LOCK_SALT = 'mb_live/lock/v1', LOCK_ITER = 200000, LOCK_LS = 'mbLockKey', LOCK_CK = null, LAST_SEC = null;
 function b64d(s){ var b = atob(s), u = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
@@ -770,37 +766,37 @@ function openData(d){ // 잠긴 칸(sec)이 있으면 풀어서 합치고, 못 �
   if(!d || !d.locked) return Promise.resolve(d); // 잠그지 않은 데이터 (공개 스위치를 켰을 때 등)
   if(d.sec) LAST_SEC = d.sec;
   var out = {}; for(var k in d) if(k !== 'sec') out[k] = d[k];
-  if(!d.sec) return Promise.resolve(out); // 서버에 비밀번호가 없어서 일정·소식을 빼고 올린 상태
+  if(!d.sec) return Promise.resolve(out); // 일정·소식을 빼고 올린 상태
   return lockKey()
     .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(d.sec.iv)}, k, b64d(d.sec.ct)); })
     .then(function(buf){ delete out.locked; return unsealInto(out, JSON.parse(new TextDecoder().decode(buf))); },
-          function(e){ if(e !== 0 && lockRaw()) lockForget(); return out; }); // 저장된 비밀번호로 안 풀리면(비밀번호를 바꿨으면) 잊어버림
+          function(e){ if(e !== 0 && lockRaw()) lockForget(); return out; }); // 저장된 열쇠로 안 풀리면(바뀌었으면) 잊어버림
 }
 function lockOut(){ if(location.hash !== '#logout') return; lockForget(); history.replaceState(null, '', location.pathname + location.search); location.reload(); }
 lockOut(); window.addEventListener('hashchange', lockOut);
-(function(){ // 제목 5번 연속 → 비밀번호 창 (1.5초 안에 이어서 누르면 계속 셈)
+(function(){ // 제목 5번 연속 → 입력 창 (1.5초 안에 이어서 누르면 계속 셈)
   var n = 0, t = 0;
   $('title').addEventListener('click', function(){
     if(!(lastData && lastData.locked)) return;
     n = Date.now() - t < 1500 ? n + 1 : 1; t = Date.now();
-    if(n >= 5){ n = 0; $('lkMsg').textContent = ''; $('lkPw').value = ''; $('lkDim').hidden = false; setTimeout(function(){ $('lkPw').focus(); }, 50); }
+    if(n >= 5){ n = 0; $('lkPw').value = ''; $('lkOk').disabled = false; $('lkDim').hidden = false; setTimeout(function(){ $('lkPw').focus(); }, 50); }
   });
   $('lkCancel').addEventListener('click', function(){ $('lkDim').hidden = true; });
+  function shut(){ $('lkPw').value = ''; $('lkDim').hidden = true; }
   $('lkForm').addEventListener('submit', function(e){
     e.preventDefault();
     var pw = $('lkPw').value, enc = new TextEncoder(), raw = '';
     if(!pw) return;
-    if(!window.crypto || !crypto.subtle){ $('lkMsg').textContent = '이 브라우저에서는 열 수 없어요'; return; }
-    if(!LAST_SEC){ $('lkMsg').textContent = '아직 잠긴 일정이 올라오지 않았어요. GitHub에 SITE_PASSWORD를 등록했는지 확인해 주세요.'; return; }
-    $('lkMsg').textContent = '확인 중…';
+    if(!window.crypto || !crypto.subtle || !LAST_SEC){ shut(); return; }
+    $('lkOk').disabled = true; // 확인하는 1초 남짓 동안 두 번 눌리지 않게
     crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits'])
       .then(function(k){ return crypto.subtle.deriveBits({name: 'PBKDF2', salt: enc.encode(LOCK_SALT), iterations: LOCK_ITER, hash: 'SHA-256'}, k, 256); })
       .then(function(bits){ raw = b64e(bits); return lockImport(raw); })
       .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(LAST_SEC.iv)}, k, b64d(LAST_SEC.ct)); })
       .then(function(){
-        try{ localStorage.setItem(LOCK_LS, raw); localStorage.removeItem('mbShared'); }catch(err){ $('lkMsg').textContent = '이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인해 주세요)'; return; }
+        try{ localStorage.setItem(LOCK_LS, raw); localStorage.removeItem('mbShared'); }catch(err){ shut(); return; }
         location.reload();
-      }, function(){ $('lkMsg').textContent = '비밀번호가 맞지 않아요'; });
+      }, shut);
   });
 })();
 
