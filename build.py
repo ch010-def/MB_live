@@ -1321,6 +1321,81 @@ def need_deploy(code):
     return False, "화면 그대로, %d분 전에 올림" % (age // 60)
 
 
+# ── 일정·소식 잠금 ──
+# 일정·메모·소식만 비밀번호(SITE_PASSWORD)로 암호화해서 데이터의 sec 칸에 넣어요.
+# 멤버 목록·라이브·멤버 사진·크루 다시보기는 그대로 공개예요.
+# - 공개 스위치(SITE_OPEN=1, Actions의 Variables)를 켜면 잠그지 않고 전부 올려요.
+# - 비밀번호가 없으면 일정·소식은 아예 빼고 올려요 (라이브는 계속 업데이트, 일정은 새지 않음).
+# 화면(index.html)의 LOCK_SALT·LOCK_ITER와 값이 같아야 해요.
+LOCK_SALT = b"mb_live/lock/v1"
+LOCK_ITER = 200000
+SECRET_KEYS = ("schedule", "memo", "posts", "postsUpdated", "schedSrc")
+_LOCK_KEY = []
+
+
+def site_open():
+    return os.environ.get("SITE_OPEN", "").strip() == "1"
+
+
+def lock_key():
+    pw = os.environ.get("SITE_PASSWORD", "")
+    if not pw:
+        return None
+    if not _LOCK_KEY:
+        import hashlib
+        _LOCK_KEY.append(hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), LOCK_SALT, LOCK_ITER, 32))
+    return _LOCK_KEY[0]
+
+
+def seal(data):
+    """일정·소식을 잠근 결과. 비밀번호가 없거나 암호화에 실패하면 일정·소식을 뺀 공개 칸만 (locked 표시)"""
+    sec = {k: data.get(k) for k in SECRET_KEYS}
+    sec["sub"] = [{"key": s.get("key"), "schedule": s.get("schedule", []), "memo": s.get("memo", [])} for s in data.get("sub", [])]
+    pub = {k: v for k, v in data.items() if k not in SECRET_KEYS}
+    pub.update({"schedule": [], "memo": [], "posts": [], "locked": True})
+    pub["sub"] = [dict(s, schedule=[], memo=[]) for s in data.get("sub", [])]
+    key = lock_key()
+    if key:
+        try:
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            import base64
+            iv = os.urandom(12)
+            ct = AESGCM(key).encrypt(iv, json.dumps(sec, ensure_ascii=False).encode("utf-8"), None)
+            pub["sec"] = {"iv": base64.b64encode(iv).decode(), "ct": base64.b64encode(ct).decode()}
+        except Exception as e:  # 암호화 도구가 없거나 실패해도 라이브는 계속 올라가게 (일정·소식만 빠짐)
+            print("⚠️ 일정·소식 암호화 실패 → 이번에는 빼고 올림:", type(e).__name__)
+    return pub
+
+
+def unseal(d):
+    """잠긴 칸을 풀어서 합친 결과. 못 풀면 공개 칸만 (라이브 등은 그대로 이어서 씀)"""
+    if not (isinstance(d, dict) and d.get("locked")):
+        return d
+    out = {k: v for k, v in d.items() if k not in ("sec", "locked")}
+    for k in SECRET_KEYS:  # 못 풀었을 때 빈 일정을 '이전 결과'로 착각하지 않게
+        out.pop(k, None)
+    for sp in out.get("sub", []):
+        sp.pop("schedule", None), sp.pop("memo", None)
+    key, sec = lock_key(), d.get("sec")
+    if not (key and isinstance(sec, dict)):
+        return out
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        import base64
+        x = json.loads(AESGCM(key).decrypt(base64.b64decode(sec["iv"]), base64.b64decode(sec["ct"]), None).decode("utf-8"))
+    except Exception:
+        return out
+    for k in SECRET_KEYS:
+        if k in x:
+            out[k] = x[k]
+    subs = {s.get("key"): s for s in x.get("sub", [])}
+    for sp in out.get("sub", []):
+        e = subs.get(sp.get("key"))
+        if e:
+            sp["schedule"], sp["memo"] = e.get("schedule", []), e.get("memo", [])
+    return out
+
+
 def load_prev():
     """이전 실행 결과 전체. 올라가 있는 페이지와 저장소 live-data 칸 중 더 최근 것 (실패하면 {})"""
     found = []
@@ -1351,6 +1426,7 @@ def load_prev():
                 found.append(json.loads(r.read().decode("utf-8")))
         except Exception:
             pass
+    found = [unseal(d) for d in found]  # 잠긴 일정·소식은 풀어서 (못 풀면 공개 칸만)
     found = [d for d in found if isinstance(d, dict)]
     return max(found, key=lambda d: str(d.get("updated", ""))) if found else {}
 
@@ -1417,7 +1493,12 @@ def main():
             due = (datetime.now(timezone.utc) - datetime.fromisoformat(posts_updated)).total_seconds() >= POST_EVERY
         except Exception:
             due = True
-        if due or os.environ.get("POSTS_FORCE"):
+        # 비밀번호가 없어서 소식을 올릴 수 없는 동안에는 가져오지도 않음 (헛수고 + 유튜브 로봇 확인 위험)
+        posts_off = not site_open() and not lock_key()
+        if posts_off:
+            print("SITE_PASSWORD가 없어서 소식은 가져오지 않음 (어차피 올리지 않아요)")
+            posts = []
+        elif due or os.environ.get("POSTS_FORCE"):
             POST_DEADLINE[0] = time.time() + 90  # 소식은 최대 약 1분 반까지만 (소식을 가져오는 실행에서만, 그만큼 페이지 반영이 늦어질 수 있어요)
             with ThreadPoolExecutor(6) as ex:  # 라이브 확인(8개)보다 적게 (유튜브 로봇 확인 위험 줄이기)
                 lists = list(ex.map(lambda mr: member_posts(mr[0][1], mr[1]["name"], [p for p in prev_posts if p.get("pg", "") == mr[0][0]], mr[0][0]),
@@ -1474,11 +1555,21 @@ def main():
         page = f.read()
     import hashlib
     data["code"] = hashlib.md5(page.encode("utf-8")).hexdigest()[:10]  # 화면 파일 버전 (사이트 화면이 옛 버전인지 알아보는 데 씀)
-    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")  # 글 내용 속 '<' 때문에 페이지가 깨지지 않도록
+    if site_open():
+        out = data
+        print("공개: SITE_OPEN=1 이라 일정·소식도 잠그지 않고 올림")
+    else:
+        out = seal(data)
+        if out.get("sec"):
+            print("잠금: 일정·소식을 비밀번호로 암호화해서 올림")
+        elif not lock_key():
+            print("⚠️ SITE_PASSWORD가 없어서 일정·소식은 빼고 올림 (라이브는 정상 업데이트). "
+                  "Settings → Secrets and variables → Actions → Secrets에 SITE_PASSWORD를 넣으면 일정·소식도 올라가요.")
+    blob = json.dumps(out, ensure_ascii=False).replace("<", "\\u003c")  # 글 내용 속 '<' 때문에 페이지가 깨지지 않도록
     with open(os.path.join(site, "index.html"), "w", encoding="utf-8") as f:
         f.write(page.replace("__DATA__", blob))
     with open(os.path.join(site, "data.json"), "w", encoding="utf-8") as f:  # 저장소 live-data 칸에 따로 저장할 결과
-        json.dump(data, f, ensure_ascii=False)
+        json.dump(out, f, ensure_ascii=False)
     deploy, why = need_deploy(data["code"])
     print("사이트에 올리기: %s (%s)" % ("함" if deploy else "안 함 — 라이브 결과는 live-data로 전달", why))
     if os.environ.get("GITHUB_OUTPUT"):

@@ -559,15 +559,53 @@ html.light .ptx{color:#2e313a}
 html.light .post.yt .pf .go{color:#c42a3d}
 html.light .post.soop .pf .go{color:#1f62c9}
 html.light .report:hover{border-color:#b9bccb}
+/* ── 일정·소식 잠금: 비밀번호를 넣은 브라우저에서만 보여요 ── */
+#title{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+body.locked #schedBtn, body.locked #postsBtn{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);color:rgba(255,255,255,.28)}
+body.locked #schedBtn:hover, body.locked #postsBtn:hover{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}
+body.locked #schedCount, body.locked #postsCount{display:none}
+body.locked .switch a.calsw, body.locked .switch a.calsw.cur{color:rgba(255,255,255,.28);background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);box-shadow:none}
+html.light body.locked #schedBtn, html.light body.locked #postsBtn{background:#f2f3f6;border-color:#e6e7ec;color:#b3b6c0}
+html.light body.locked .switch a.calsw, html.light body.locked .switch a.calsw.cur{color:#b3b6c0;background:#f2f3f6;border-color:#e6e7ec}
+.switch + .endnote{margin-top:14px}
+.lockpane{text-align:center;padding:44px 22px 36px}
+.lockpane .lki{width:44px;height:44px;margin:0 auto 14px;color:var(--muted)}
+.lockpane h2{margin:0 0 10px;font-size:24px;line-height:1.35;letter-spacing:-.03em;color:var(--ink)}
+.lockpane p{margin:0 auto 22px;max-width:300px;color:var(--muted);font-size:14px;line-height:1.65}
+.lockpane .lkgos{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lockpane .lkgo{display:inline-flex;align-items:center;gap:6px;padding:12px 20px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:15px;text-decoration:none}
+.lockpane .lkgo[hidden]{display:none}
+.lockpane .lkgo:hover{filter:brightness(1.1)}
+.lklogos{display:none;justify-content:center;gap:14px;margin:0 0 18px}
+.lklogos img{width:72px;height:72px;border-radius:50%;object-fit:cover;padding:3px;background:linear-gradient(140deg,#7a5cff,#c13cff)}
+body.lk-cal #endNote{display:none}
+body.lk-cal #lockWrap .back{display:none}
+body.lk-cal .lockpane{margin-top:14px;border-color:rgba(160,110,255,.45);background:linear-gradient(160deg,rgba(122,92,255,.16),rgba(193,60,255,.08)),var(--panel)}
+body.lk-cal .lklogos{display:flex}
+body.lk-cal .lockpane .lki{display:none}
+body.lk-cal .lockpane .lkgo{background:#7a5cff}
+body.lk-cal .switch a.calsw.cur{color:#fff;background:#7a5cff;border-color:#7a5cff;box-shadow:0 4px 14px rgba(122,92,255,.35)}
+html.light body.lk-cal .lockpane{border-color:#d9c9ff;background:#f6f1ff}
+html.light body.lk-cal .lockpane .lkgo{background:#6a45e0}
+html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-color:#6a45e0}
+.lkdim{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.lkdim[hidden]{display:none}
+.lkbox{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.lkbox b{display:block;font-size:16px;margin-bottom:12px}
+.lkbox input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:inherit;font-size:16px}
+.lkbox .row{display:flex;gap:8px;margin-top:12px}
+.lkbox button{flex:1;padding:10px;border-radius:10px;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:var(--panel-2);color:var(--ink)}
+.lkbox button.ok{background:var(--accent);color:#fff}
+.lkbox small{display:block;min-height:1.2em;margin-top:10px;color:#ff8a9a;font-size:13px;line-height:1.5}
 </style>
 </head>
 <body>
 <main>
+  <nav class="switch" id="switch" hidden></nav>
   <div class="endnote" id="endNote" role="note" hidden>
     <div class="enhead"><b class="entitle">📢 공식 홈페이지가 생겼습니다</b><a class="enmini" id="endLink2" target="_blank" rel="noopener">공식 홈 ↗</a><button type="button" class="enfold" id="endFold">접기 ▴</button></div>
     <div class="enbody"><p id="endMsg"></p><a class="enbtn" id="endLink" target="_blank" rel="noopener">공식 홈페이지로 가기 ↗</a></div>
   </div>
-  <nav class="switch" id="switch" hidden></nav>
   <section class="hero">
     <div class="thm" role="group" aria-label="화면 밝기">
       <button type="button" id="thmDark" aria-label="어둡게 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
@@ -665,12 +703,30 @@ html.light .report:hover{border-color:#b9bccb}
     <div class="who" id="who"></div>
     <div id="feed"></div>
   </div>
+  <div id="lockWrap" hidden>
+    <a class="back" href="#">← <i class="lv"></i>라이브 · 멤버 목록으로</a>
+    <section class="card lockpane">
+      <div class="lklogos" aria-hidden="true"><img id="lkLogo1" alt=""><img id="lkLogo2" alt=""></div>
+      <svg class="lki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <h2>공식 홈페이지를<br>이용해 주세요</h2>
+      <p>일정과 소식은 11월 30일을 끝으로 더 이상 업데이트하지 않습니다.</p>
+      <div class="lkgos"><a class="lkgo" id="lockGo" target="_blank" rel="noopener">공식 홈페이지 ↗</a><a class="lkgo" id="lockGo2" href="https://mbu.team/" target="_blank" rel="noopener" hidden>마범대 공식 홈페이지 ↗</a></div>
+    </section>
+  </div>
   <div class="foot" id="foot">
     <a class="report" href="https://open.kakao.com/o/scKACbVi" target="_blank" rel="noopener">버그 및 일정 알려주세요</a>
     <a class="backup" id="backupLink" href="#" target="_blank" rel="noopener" hidden>화면이 멈춰 있으면 → 비상 주소로 보기</a>
     <p class="backup-tip" id="backupTip" hidden>처음 열면 영어로 된 안내 화면(rawgit.hack)이 나와요. 놀라지 말고 <b>빨간 「Open the page」 버튼</b>을 누르면 라이브 화면이 열려요.</p>
   </div>
 </main>
+<div class="lkdim" id="lkDim" hidden>
+  <form class="lkbox" id="lkForm">
+    <b>비밀번호</b>
+    <input type="password" id="lkPw" autocomplete="current-password">
+    <div class="row"><button type="button" id="lkCancel">닫기</button><button type="submit" class="ok">열기</button></div>
+    <small id="lkMsg"></small>
+  </form>
+</div>
 
 <div class="dim" id="dim">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName">
@@ -686,6 +742,67 @@ html.light .report:hover{border-color:#b9bccb}
 <script>
 var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+
+// ── 일정·소식 잠금 ──
+// 일정·메모·소식은 비밀번호로 암호화돼서 올라와요 (build.py의 SITE_PASSWORD → 데이터의 sec 칸).
+// 멤버 목록·라이브·멤버 사진·크루 다시보기는 공개 그대로예요.
+// 크루 이름(제목)을 5번 연속 누르면 비밀번호 창이 나와요. 한 번 넣으면 이 브라우저에서는 계속 열려요.
+// 주소 끝에 #logout 을 붙이면 이 브라우저에서 다시 잠겨요. LOCK_SALT·LOCK_ITER는 build.py와 같아야 해요.
+var LOCK_SALT = 'mb_live/lock/v1', LOCK_ITER = 200000, LOCK_LS = 'mbLockKey', LOCK_CK = null, LAST_SEC = null;
+function b64d(s){ var b = atob(s), u = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function b64e(buf){ var u = new Uint8Array(buf), s = ''; for(var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+function lockRaw(){ try{ return localStorage.getItem(LOCK_LS); }catch(e){ return null; } }
+function lockForget(){ LOCK_CK = null; try{ localStorage.removeItem(LOCK_LS); localStorage.removeItem('mbShared'); }catch(e){} }
+function lockImport(raw){ return crypto.subtle.importKey('raw', b64d(raw), 'AES-GCM', false, ['decrypt']); }
+function lockKey(){
+  if(LOCK_CK) return LOCK_CK;
+  var raw = lockRaw();
+  if(!raw || !window.crypto || !crypto.subtle) return Promise.reject(0);
+  LOCK_CK = lockImport(raw);
+  return LOCK_CK;
+}
+function unsealInto(out, x){ // 푼 일정·메모·소식을 공개 칸에 합침
+  for(var k in x) if(k !== 'sub') out[k] = x[k];
+  (out.sub || []).forEach(function(s){ var e = (x.sub || []).filter(function(t){ return t.key === s.key; })[0]; if(e){ s.schedule = e.schedule; s.memo = e.memo; } });
+  return out;
+}
+function openData(d){ // 잠긴 칸(sec)이 있으면 풀어서 합치고, 못 풀면 locked 표시를 단 공개 칸 그대로
+  if(!d || !d.locked) return Promise.resolve(d); // 잠그지 않은 데이터 (공개 스위치를 켰을 때 등)
+  if(d.sec) LAST_SEC = d.sec;
+  var out = {}; for(var k in d) if(k !== 'sec') out[k] = d[k];
+  if(!d.sec) return Promise.resolve(out); // 서버에 비밀번호가 없어서 일정·소식을 빼고 올린 상태
+  return lockKey()
+    .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(d.sec.iv)}, k, b64d(d.sec.ct)); })
+    .then(function(buf){ delete out.locked; return unsealInto(out, JSON.parse(new TextDecoder().decode(buf))); },
+          function(e){ if(e !== 0 && lockRaw()) lockForget(); return out; }); // 저장된 비밀번호로 안 풀리면(비밀번호를 바꿨으면) 잊어버림
+}
+function lockOut(){ if(location.hash !== '#logout') return; lockForget(); history.replaceState(null, '', location.pathname + location.search); location.reload(); }
+lockOut(); window.addEventListener('hashchange', lockOut);
+(function(){ // 제목 5번 연속 → 비밀번호 창 (1.5초 안에 이어서 누르면 계속 셈)
+  var n = 0, t = 0;
+  $('title').addEventListener('click', function(){
+    if(!(lastData && lastData.locked)) return;
+    n = Date.now() - t < 1500 ? n + 1 : 1; t = Date.now();
+    if(n >= 5){ n = 0; $('lkMsg').textContent = ''; $('lkPw').value = ''; $('lkDim').hidden = false; setTimeout(function(){ $('lkPw').focus(); }, 50); }
+  });
+  $('lkCancel').addEventListener('click', function(){ $('lkDim').hidden = true; });
+  $('lkForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var pw = $('lkPw').value, enc = new TextEncoder(), raw = '';
+    if(!pw) return;
+    if(!window.crypto || !crypto.subtle){ $('lkMsg').textContent = '이 브라우저에서는 열 수 없어요'; return; }
+    if(!LAST_SEC){ $('lkMsg').textContent = '아직 잠긴 일정이 올라오지 않았어요. GitHub에 SITE_PASSWORD를 등록했는지 확인해 주세요.'; return; }
+    $('lkMsg').textContent = '확인 중…';
+    crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits'])
+      .then(function(k){ return crypto.subtle.deriveBits({name: 'PBKDF2', salt: enc.encode(LOCK_SALT), iterations: LOCK_ITER, hash: 'SHA-256'}, k, 256); })
+      .then(function(bits){ raw = b64e(bits); return lockImport(raw); })
+      .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(LAST_SEC.iv)}, k, b64d(LAST_SEC.ct)); })
+      .then(function(){
+        try{ localStorage.setItem(LOCK_LS, raw); localStorage.removeItem('mbShared'); }catch(err){ $('lkMsg').textContent = '이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인해 주세요)'; return; }
+        location.reload();
+      }, function(){ $('lkMsg').textContent = '비밀번호가 맞지 않아요'; });
+  });
+})();
 
 // 비상 주소: GitHub Pages를 거치지 않고 저장소 live-data 칸의 페이지를 바로 보여 주는 주소
 var CHECKED = false; // 저장소의 최신 결과를 한 번이라도 확인했는지
@@ -820,6 +937,7 @@ function render(full){
   if(hu){ ha.href = hu; ha.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>'; ha.appendChild(document.createTextNode(hu.replace(/^https?:\/\//, '').replace(/\/$/, ''))); ha.title = '공식 홈페이지 열기'; }
   renderEnd(pg);
   $('title').textContent = d.title;
+  document.body.classList.toggle('locked', !!full.locked);
   document.title = d.title;
   var all = [].concat.apply([], d.groups.map(function(g){ return g.members; }));
   var n = all.filter(function(m){ return m.on || m.soop || m.fun; }).length;
@@ -1395,12 +1513,23 @@ function route(){
   if(lastData && ph.pg !== CUR_PG) render(lastData); // 크루 전환
   var sch = ph.view === 'schedule', pst = ph.view === 'posts', cal = ph.view === 'cal';
   var crw = ph.view === 'crew' && !ph.pg; // 크루 다시보기는 엠비크루 페이지에만
-  $('schedule').hidden = !sch; $('posts').hidden = !pst; $('cal').hidden = !cal; $('crew').hidden = !crw; $('home').hidden = sch || pst || cal || crw;
-  document.body.classList.toggle('v-cal', cal);
+  var lk = !!(lastData && lastData.locked) && (sch || pst || cal); // 잠긴 화면 → 공식 홈페이지 안내
+  var lkCal = lk && cal; // 전체 일정: 위 안내 칸 없이 두 크루 로고 + 보라색 안내 + 두 크루 홈페이지 버튼
+  $('lockWrap').hidden = !lk;
+  document.body.classList.toggle('lk-cal', lkCal);
+  if(lk){
+    var mbu = ph.pg === 'mbu' && !cal;
+    $('lockGo').href = mbu ? 'https://mbu.team/' : 'https://officialmbcrew.com/';
+    $('lockGo').textContent = (mbu ? '마범대' : '엠비크루') + ' 공식 홈페이지 ↗';
+    $('lockGo2').hidden = !cal;
+    sch = pst = cal = false;
+  }
+  $('schedule').hidden = !sch; $('posts').hidden = !pst; $('cal').hidden = !cal; $('crew').hidden = !crw; $('home').hidden = sch || pst || cal || crw || lk;
+  document.body.classList.toggle('v-cal', cal || lkCal);
   if(cal && lastData) renderCal(lastData);
   if($('switch').children.length) markSwitch();
   $('schedBtn').classList.toggle('cur', sch); $('postsBtn').classList.toggle('cur', pst); $('crewBtn').classList.toggle('cur', crw);
-  if(sch || pst || cal || crw) window.scrollTo(0, 0);
+  if(sch || pst || cal || crw || lk) window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 route();
@@ -1520,7 +1649,7 @@ function stamp(d){ var t = d && Date.parse(d.updated); return isNaN(t) ? 0 : t; 
 function fromPage(){
   return fetch(location.pathname + '?t=' + Date.now(), {cache:'no-store'})
     .then(function(r){ if(!r.ok) throw 0; return r.text(); })
-    .then(function(html){ return readData(new DOMParser().parseFromString(html, 'text/html')); });
+    .then(function(html){ return openData(readData(new DOMParser().parseFromString(html, 'text/html'))); });
 }
 // 저장소 live-data의 최신 결과 읽기.
 // GitHub API는 바로 최신이지만, 로그인 없이 쓰면 "같은 인터넷(IP)에서 1시간에 60번"까지만 돼요.
@@ -1535,7 +1664,7 @@ function share(d){ // 받은 결과를 다른 탭도 쓰게 저장 (더 최신�
   if(d && d.groups && stamp(d) > stamp(fromShared())) lsSet('mbShared', JSON.stringify(d));
   return d;
 }
-function fromShared(){ try{ var d = JSON.parse(lsGet('mbShared') || 'null'); return d && d.groups && d.repo === (lastData && lastData.repo) ? d : null; }catch(e){ return null; } }
+function fromShared(){ try{ var d = JSON.parse(lsGet('mbShared') || 'null'); if(d && d.locked && lockRaw()) return null; return d && d.groups && d.repo === (lastData && lastData.repo) ? d : null; }catch(e){ return null; } }
 function apiAllowed(){
   var now = Date.now();
   var off = Math.max(API_OFF_UNTIL, +lsGet('mbApiOff') || 0);
@@ -1557,12 +1686,13 @@ function fromRepoApi(repo){
       }
       if(!r.ok) throw 0;
       var et = r.headers.get('ETag');
-      return r.json().then(function(d){ if(!d || !d.groups) throw 0; API_ETAG = et || ''; API_DATA = d; return d; });
+      return r.json().then(openData).then(function(d){ if(!d || !d.groups) throw 0; API_ETAG = et || ''; API_DATA = d; return d; });
     });
 }
 function fromRepoRaw(repo){
   return fetch('https://raw.githubusercontent.com/' + repo + '/live-data/data.json?t=' + Date.now(), {cache:'no-store'})
     .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+    .then(openData)
     .then(function(d){ if(!d || !d.groups) throw 0; return d; });
 }
 function fromRepo(){
@@ -1600,8 +1730,12 @@ function flash(msg){
   var f = $('flash'); f.textContent = msg; f.classList.add('show');
   clearTimeout(ft); ft = setTimeout(function(){ f.classList.remove('show'); }, 1800);
 }
-try{ var first = readData(document); MY_CODE = first.code || ''; render(first); load(false); } // 열자마자 저장소의 더 최신 결과가 있는지 한 번 확인
-catch(e){ $('meta').textContent = '아직 준비 중이에요. 잠시 후 다시 열어 주세요.'; }
+(function(){
+  var raw;
+  try{ raw = readData(document); }catch(e){ $('meta').textContent = '아직 준비 중이에요. 잠시 후 다시 열어 주세요.'; return; }
+  openData(raw).then(function(first){ MY_CODE = first.code || ''; render(first); route(); load(false); }); // 열자마자 저장소의 더 최신 결과가 있는지 한 번 확인
+})();
+(function(){ var a = document.querySelector('.logo img.mainlogo'), b = $('logoMbu'); if(a) $('lkLogo1').src = a.src; if(b) $('lkLogo2').src = b.src; })(); // 잠긴 전체 일정 화면의 두 크루 로고
 TIMER = setInterval(function(){ if(document.visibilityState !== 'hidden') load(false); }, 60 * 1000); // 화면에 보일 때만 1분마다 새 결과 확인 (안 보이는 탭은 쉬다가, 다시 보이면 바로 확인)
 // 휴대폰은 화면이 꺼지거나 다른 앱을 쓰는 동안 위 1분 타이머를 멈춰요.
 // 사이트가 다시 화면에 보이면(화면 켜기·탭 복귀·인터넷 재연결) 바로 최신 결과를 불러오고, 그 전까지 노란 칸은 숨겨요.
