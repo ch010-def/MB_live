@@ -838,13 +838,14 @@ def name_key(s):
 SEC_HEADS = {  # 목록 맨 아래의 따로 쓰는 칸: 시작 줄 → 칸 이름 ('# ════ 멤버 사진 (…) ════' 같은 제목 줄도 돼요)
     "pics": re.compile(r"^멤버\s*사진(\s*[:：(].*)?$"),
     "vod": re.compile(r"^다시\s*보기(\s*[:：(].*)?$"),
+    "links": re.compile(r"^링크(\s*[:：(].*)?$"),  # 마범대 화면 '링크' 버튼에 나오는 즐겨찾기 (다시보기 모음 Gist에 적어요)
 }
 
 
 def take_sections(text):
     """목록에서 '멤버 사진'·'다시보기' 칸을 떼어 냄 (멤버 카드로 잘못 읽히지 않게).
     칸은 시작 줄부터 다음 칸 시작 줄, '페이지 ○○' 줄, 또는 끝까지. 반환: (나머지 목록, {칸 이름: [줄들]})"""
-    keep, secs, cur = [], {"pics": [], "vod": []}, None
+    keep, secs, cur = [], {"pics": [], "vod": [], "links": []}, None
     for raw in text.splitlines():
         st = raw.strip()
         head = re.sub(r"^[#\s═=─\-]+|[\s═=─\-]+$", "", st)  # 띄어쓰기·'#'·'═'·':'는 달라도 돼요
@@ -883,6 +884,39 @@ def parse_pics(sec):
 def take_pics(text):  # (이전 이름 그대로 남겨 둠)
     rest, secs = take_sections(text)
     return rest, parse_pics(secs["pics"])
+
+
+# ── 링크 (마범대 화면의 즐겨찾기) ──────────────────────────────
+# 다시보기 모음 Gist(링크모음.txt)에 '링크' 줄을 쓰고 그 아래에 적어요. 적은 순서 그대로 나와요.
+#   Elo 티어표 https://eloboard.com/tiers      ← 한 줄로 써도 되고
+#   대학 현황판                                 ← 제목 줄 다음 줄에 주소를 써도 돼요
+#   https://www.fmkorea.com/9060359921
+LINK_RE = re.compile(r"https?://\S+", re.I)
+
+
+def parse_links(sec):
+    """링크 칸 → [{title, url}, ...] (적은 순서 그대로, 같은 주소는 한 번만)"""
+    out, title, seen = [], "", set()
+    for raw in sec:
+        st = raw.strip()
+        if not st or st.startswith("#"):
+            if not st:
+                title = ""
+            continue
+        m = LINK_RE.search(st)
+        if not m:
+            title = st  # 제목 줄 (다음 줄이 주소)
+            continue
+        url = m.group(0).rstrip(".,)」』")
+        name = (st[:m.start()].strip(" -:：|") or title).strip()
+        title = ""
+        if url in seen:
+            continue
+        seen.add(url)
+        if not name:  # 제목 없이 주소만 적으면 사이트 이름으로
+            name = re.sub(r"^https?://(www\.)?", "", url, flags=re.I).split("/")[0]
+        out.append({"title": name, "url": url})
+    return out
 
 
 # ── 크루 다시보기 (펀네이션 영상) ──────────────────────────────
@@ -1452,7 +1486,9 @@ def main():
             vod_fail = True
         else:
             for _, body in vfiles:
-                secs["vod"] += [""] + body.splitlines()
+                rest, fsec = take_sections(body)  # 파일 안의 '링크' 칸은 따로, 나머지는 원래대로 다시보기
+                secs["vod"] += [""] + rest.splitlines() + [""] + fsec["vod"]
+                secs["links"] += [""] + fsec["links"]
             print("다시보기 모음: 파일 %d개" % len(vfiles))
     try:
         vod = parse_vod(secs["vod"])
@@ -1461,6 +1497,13 @@ def main():
         vod = []
     if vod_fail and not vod and isinstance(prev_data.get("vod"), list):
         vod = prev_data["vod"]  # 못 읽었으면 지난번 다시보기 그대로
+    try:
+        links = parse_links(secs["links"])
+    except Exception as e:
+        print("링크 칸 처리 중 오류(라이브 확인에는 영향 없음):", type(e).__name__)
+        links = []
+    if vod_fail and not links and isinstance(prev_data.get("links"), list):
+        links = prev_data["links"]  # 못 읽었으면 지난번 링크 그대로
     # 일정 모음 Gist: 목록 맨 앞에 일정·메모 칸으로 붙여서 원래 방식 그대로 처리 (페이지 표시 [엠]/[마]/[공]도 그대로)
     sched_url = link_urls.get("sched", "")
     sched_src = []
@@ -1542,7 +1585,8 @@ def main():
         "posts": posts,
         "postsUpdated": posts_updated,
         "pics": pics,  # 멤버 사진: {직함 뺀 이름: {name, url, imgs(최대 30장), at}}
-        "vod": vod,  # 크루 다시보기: 목록에 적은 순서 그대로 (화면에서 최신 시즌·회차가 앞으로)
+        "vod": vod,
+        "links": links,  # 마범대 화면 '링크' 버튼: 적은 순서 그대로  # 크루 다시보기: 목록에 적은 순서 그대로 (화면에서 최신 시즌·회차가 앞으로)
         "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "schedSrc": sched_src,  # 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 페이지가 저장소의 최신 결과(live-data)를 찾을 때 씀
         # 계열사 페이지 (Gist 목록의 '페이지 MBU' 아래). 멤버·일정·메모는 페이지마다 따로, 소식은 posts의 pg로 구분
@@ -1582,6 +1626,8 @@ def main():
     print("숲 확인 %(ok)d/%(all)d, 숲 방송 중 %(on)d" % SOOP_STATS)
     if FUN_STATS["all"]:
         print("펀네이션 확인 %(ok)d/%(all)d, 펀네이션 방송 중 %(on)d" % FUN_STATS)
+    if links:
+        print("링크: %d개" % len(links))
     if vod:
         print("다시보기: 영상 %d개 (시즌 %s)" % (len(vod), ", ".join(str(x) for x in sorted({v["season"] for v in vod}, reverse=True))))
     if PIC_STATS["all"]:
