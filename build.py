@@ -1233,17 +1233,18 @@ def read_gist(url):
 # 파일마다 맨 위 '#' 설명 줄은 무시. '메모' 줄 아래는 메모, 나머지(또는 '일정' 줄 아래)는 일정.
 # 파일 이름에 '2026-11'처럼 연·월이 있으면 그 파일 일정은 그 해로 봄 (오래된 보관 파일도 날짜가 안 틀어지게).
 # 못 읽으면 지난번에 읽어 둔 내용(data.json의 schedSrc)을 그대로 씀 → 일정이 갑자기 비지 않음.
-LINK_GIST_RE = re.compile(r"^\s*#?\s*(일정|다시\s*보기)\s*모음\s*[:：]\s*(https?://\S+)\s*$")
+LINK_GIST_RE = re.compile(r"^\s*#?\s*(지난\s*일정|일정|다시\s*보기)\s*모음\s*[:：]\s*(https?://\S+)\s*$")
 
 
 def take_link_gists(text):
     """목록에서 '일정 모음: 주소'·'다시보기 모음: 주소' 줄을 떼어 냄 (목록 어느 파일·어느 줄에 있어도 돼요).
-    반환: (나머지 목록, {"sched": 주소, "vod": 주소})"""
+    반환: (나머지 목록, {"sched": 주소, "past": 주소, "vod": 주소})"""
     keep, urls = [], {}
     for raw in text.splitlines():
         m = LINK_GIST_RE.match(raw)
         if m:
-            urls.setdefault("sched" if m.group(1) == "일정" else "vod", m.group(2))
+            kind = "past" if m.group(1).startswith("지난") else ("sched" if m.group(1) == "일정" else "vod")
+            urls.setdefault(kind, m.group(2))
             continue
         keep.append(raw)
     return "\n".join(keep), urls
@@ -1297,14 +1298,25 @@ def read_gist_files(url, what="일정 모음"):
     return None
 
 
+BDAY_UNTIL = 2030  # 생일 자동 입력: 이 해까지
+
+
+def kst_today():
+    return (datetime.now(timezone.utc) + timedelta(hours=9)).date()
+
+
 def sched_gist_text(files):
-    """일정 모음 파일들 → 목록 맨 앞에 붙일 '일정'·'메모' 칸 글"""
-    sched, memo = [], []
+    """일정 모음 파일들 → 목록 맨 앞에 붙일 '일정'·'메모' 칸 글
+    '생일' 줄 아래에 '[마] 1/20 헤요이'처럼 적으면 해마다 그날 '🎀헤요이 생일' 일정을 자동으로 넣어요 (BDAY_UNTIL년까지)"""
+    sched, memo, bdays, years = [], [], [], []
     date_re = re.compile(r"^(\s*(?:\[[^\]]{1,15}\]\s*)?)(\d{1,2}\s*[/.월]\s*\d{1,2})")
     for name, body in files:
         ym = re.search(r"(20\d{2})\s*[-._년]\s*(\d{1,2})", name)
         year = ym.group(1) if ym else ""  # 파일 이름의 해. 파일 안 '2027년' 줄이 있으면 그 아래부터 그 해 (그 파일 안에서만)
+        if year and ym:
+            years.append((int(year), int(ym.group(2))))
         mode = "sched"
+        dated = False  # 이 파일에서 날짜 있는 줄이 나왔는지 (그 전의 날짜 없는 줄은 붙을 곳이 없어서 무시)
         for raw in (body or "").splitlines():
             st = raw.strip()
             if st == "일정":
@@ -1314,24 +1326,85 @@ def sched_gist_text(files):
                 mode = "memo"
                 memo.append("")
                 continue
+            if re.match(r"^생일(\s*목록)?$", st):
+                mode = "bday"
+                continue
             if mode == "memo":
                 memo.append(raw.rstrip())
                 continue
             if not st or st.startswith("#"):
                 continue
+            if mode == "bday":
+                bm = re.match(r"^(\[[^\]]{1,15}\])?\s*(\d{1,2})\s*[/.월]\s*(\d{1,2})\s*일?\s+(.+)$", st)
+                if bm and "창단" in bm.group(4):  # '1/13 마범대 창단일' → 이름 대신 그대로 한 줄
+                    bdays.append(((bm.group(1) or "").strip(), int(bm.group(2)), int(bm.group(3)), "=" + bm.group(4).strip("★🎀 ")))
+                elif bm:
+                    for nm in re.split(r"[\s,，、/]+", bm.group(4)):
+                        nm = nm.strip("★🎀 ")
+                        if nm:
+                            bdays.append(((bm.group(1) or "").strip(), int(bm.group(2)), int(bm.group(3)), nm))
+                continue
             yl = re.match(r"^(20\d{2})\s*년?$", st)
             if yl:
                 year = yl.group(1)
                 continue
+            if date_re.match(st):
+                dated = True
+            elif not dated:
+                continue
             if year:  # 날짜 앞에 그 해를 붙임 ("[엠] 11/05(목) …" → "[엠] 2026.11/05(목) …")
                 st = date_re.sub(lambda mm: mm.group(1) + year + "." + mm.group(2), st, count=1)
             sched.append(st)
+    sched += birthday_lines(sched, bdays, years)
     parts = []
     if sched:
         parts.append("일정\n" + "\n".join(sched))
     if any(l.strip() for l in memo):
         parts.append("메모\n" + "\n".join(memo).strip("\n"))
     return "\n\n".join(parts)
+
+
+def birthday_lines(sched, bdays, years):
+    """생일 목록 → '[마] 2027.01/20(수) 🎀헤요이 생일' 줄들. 일정에 이미 그날 그 사람 생일 줄이 있으면 넣지 않음"""
+    if not bdays:
+        return []
+    today = kst_today()
+    have = set()
+    lre = re.compile(r"^\s*(?:\[[^\]]{1,15}\]\s*)?(?:(20\d{2})\s*\.\s*)?(\d{1,2})\s*[/.월]\s*(\d{1,2})")
+    for line in sched:
+        if "생일" not in line:
+            continue
+        m = lre.match(line)
+        if not m:
+            continue
+        mo, d = int(m.group(2)), int(m.group(3))
+        if m.group(1):
+            y = int(m.group(1))
+        else:  # 해가 안 적힌 줄은 화면과 같은 규칙으로 (오늘에서 6달 안쪽)
+            y = today.year
+            if mo - today.month > 6:
+                y -= 1
+            elif today.month - mo > 6:
+                y += 1
+        for tag, bmo, bd, nm in bdays:
+            if (bmo, bd) == (mo, d) and nm.lstrip("=") in line:
+                have.add((y, mo, d, nm))
+    first = min(years + [(today.year, 1)])  # 가장 오래된 달력 파일의 달부터 (그 전 생일은 넣지 않음)
+    out = []
+    for y in range(first[0], BDAY_UNTIL + 1):
+        for tag, mo, d, nm in bdays:
+            if (y, mo) < first:
+                continue
+            try:
+                dt = datetime(y, mo, d)
+            except ValueError:  # 2/29 같은 날은 그 해에 없으면 건너뜀
+                continue
+            if (y, mo, d, nm) in have:
+                continue
+            have.add((y, mo, d, nm))
+            what = nm[1:] if nm.startswith("=") else nm + " 생일"
+            out.append("%s%d.%02d/%02d(%s) 🎀%s" % ((tag + " ") if tag else "", y, mo, d, "월화수목금토일"[dt.weekday()], what))
+    return out
 
 
 PAGES_INFO = {}       # 지금 사이트에 올라가 있는 화면 정보 (못 읽으면 비어 있음)
@@ -1363,7 +1436,7 @@ def need_deploy(code):
 # 화면(index.html)의 LOCK_SALT·LOCK_ITER와 값이 같아야 해요.
 LOCK_SALT = b"mb_live/lock/v1"
 LOCK_ITER = 200000
-SECRET_KEYS = ("schedule", "memo", "posts", "postsUpdated", "schedSrc")
+SECRET_KEYS = ("schedule", "memo", "posts", "postsUpdated", "schedSrc", "pastSrc")
 _LOCK_KEY = []
 
 
@@ -1505,17 +1578,25 @@ def main():
     if vod_fail and not links and isinstance(prev_data.get("links"), list):
         links = prev_data["links"]  # 못 읽었으면 지난번 링크 그대로
     # 일정 모음 Gist: 목록 맨 앞에 일정·메모 칸으로 붙여서 원래 방식 그대로 처리 (페이지 표시 [엠]/[마]/[공]도 그대로)
-    sched_url = link_urls.get("sched", "")
-    sched_src = []
-    if sched_url:
-        sched_src = read_gist_files(sched_url, "일정 모음")
-        if sched_src is None:
-            old = prev_data.get("schedSrc")
-            sched_src = old if isinstance(old, list) else []
-        extra_text = sched_gist_text(sched_src)
+    # 지난 일정 모음 Gist: 일정 모음과 똑같이 읽어서 합침 (못 읽으면 지난번 내용 그대로)
+    sched_url, past_url = link_urls.get("sched", ""), link_urls.get("past", "")
+    sched_src, past_src = [], []
+    for url, what, key in ((sched_url, "일정 모음", "schedSrc"), (past_url, "지난 일정 모음", "pastSrc")):
+        if not url:
+            continue
+        got = read_gist_files(url, what)
+        if got is None:
+            old = prev_data.get(key)
+            got = old if isinstance(old, list) else []
+        print("%s: 파일 %d개" % (what, len(got)))  # 내용은 출력하지 않음 (로그가 공개라서)
+        if key == "schedSrc":
+            sched_src = got
+        else:
+            past_src = got
+    if sched_src or past_src:
+        extra_text = sched_gist_text(list(sched_src) + list(past_src))
         if extra_text:
             text = extra_text + "\n\n" + text
-        print("일정 모음: 파일 %d개" % len(sched_src))  # 내용은 출력하지 않음 (로그가 공개라서)
     pages = split_pages(text)
     title, groups, extras = pages[0]["title"], pages[0]["groups"], pages[0]["extras"]
     prev_by_pg = {"": {m["name"]: m for g in prev_data.get("groups", []) for m in g.get("members", [])}}
@@ -1588,7 +1669,8 @@ def main():
         "vod": vod,
         "links": links,  # 마범대 화면 '링크' 버튼: 적은 순서 그대로  # 크루 다시보기: 목록에 적은 순서 그대로 (화면에서 최신 시즌·회차가 앞으로)
         "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-        "schedSrc": sched_src,  # 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 페이지가 저장소의 최신 결과(live-data)를 찾을 때 씀
+        "schedSrc": sched_src,
+        "pastSrc": past_src,  # 지난 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 페이지가 저장소의 최신 결과(live-data)를 찾을 때 씀
         # 계열사 페이지 (Gist 목록의 '페이지 MBU' 아래). 멤버·일정·메모는 페이지마다 따로, 소식은 posts의 pg로 구분
         "sub": [{"key": pg["key"], "label": pg["label"], "title": pg["title"] or pg["label"], "groups": out_pages[k],
                  "schedule": pg["extras"]["schedule"], "memo": pg["extras"]["memo"]} for k, pg in enumerate(pages) if k],

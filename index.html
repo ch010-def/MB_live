@@ -200,6 +200,10 @@ body.v-cal .hero,body.v-cal #guideMain,body.v-cal #guideSub{display:none}
 }
 .oldbtn.on{color:#fff;border-color:var(--accent);background:rgba(76,141,255,.2)}
 .oldwrap{margin:0 0 4px}
+.oldtabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:thin}
+.oldtabs button{flex:none;font:inherit;font-size:13px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.oldtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.oldtabs button:hover{border-color:var(--accent)}
 .oldwrap > .sched{background:rgba(255,255,255,.035);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:0 12px 2px}
 .oldtt{font-size:12px;font-weight:800;color:var(--muted);background:rgba(255,255,255,.035);border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:9px 12px 0}
 .oldwrap .cut{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--accent);margin:12px 0 0}
@@ -664,7 +668,7 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
     <a class="back" href="#">← <i class="lv"></i>라이브 · 멤버 목록으로</a>
     <section class="card">
       <h3 class="sh">일정<button type="button" class="oldbtn" id="oldBtn" hidden></button></h3>
-      <div class="oldwrap" id="oldWrap" hidden><div class="oldtt">지난 일정</div><ul class="sched" id="schedOld"></ul><div class="cut">어제부터</div></div>
+      <div class="oldwrap" id="oldWrap" hidden><div class="oldtt">지난 일정<div class="oldtabs" id="oldTabs"></div></div><ul class="sched" id="schedOld"></ul><div class="cut">어제부터</div></div>
       <ul class="sched" id="schedList"></ul>
     </section>
     <section class="card memo">
@@ -1089,16 +1093,26 @@ function soloChips(list){ // "혜로로(출퇴) 권체리 (빡죠스)" → 이�
   list.split(/[\s,，、]+/).forEach(function(n){ if(n) nm.appendChild(nameChip(n)); });
   return nm;
 }
-var SHOW_OLD = false;
+var SHOW_OLD = false, OLD_YM = 0; // 지난 일정 상자: 열림 여부, 고른 달 (2026년 10월 → 202610)
 document.addEventListener('click', function(e){
   if(e.target && e.target.id === 'oldBtn'){
     SHOW_OLD = !SHOW_OLD;
-    var n = $('schedOld').querySelectorAll('.sday').length;
-    e.target.textContent = SHOW_OLD ? '지난 일정 닫기 ▴' : '지난 일정 ' + n + ' ▾';
+    e.target.textContent = SHOW_OLD ? '지난 일정 닫기 ▴' : '지난 일정 ▾';
     $('oldWrap').hidden = !SHOW_OLD;
     e.target.classList.toggle('on', SHOW_OLD);
+    if(SHOW_OLD) showOldMonth(OLD_YM);
   }
+  var tb = e.target && e.target.closest && e.target.closest('#oldTabs button');
+  if(tb) showOldMonth(+tb.dataset.ym);
 });
+function showOldMonth(ym){ // 지난 일정에서 그 달만 보이게
+  var tabs = [].slice.call($('oldTabs').children);
+  if(!tabs.length) return;
+  if(!tabs.some(function(b){ return +b.dataset.ym === ym; })) ym = +tabs[tabs.length - 1].dataset.ym;
+  OLD_YM = ym;
+  tabs.forEach(function(b){ b.classList.toggle('on', +b.dataset.ym === ym); if(+b.dataset.ym === ym && !$('oldWrap').hidden) b.scrollIntoView({block: 'nearest', inline: 'center'}); });
+  [].forEach.call($('schedOld').children, function(li){ li.hidden = li._ym !== ym; });
+}
 // ───── 전체 일정 (두 그룹 일정을 한 달력에) ─────
 var CAL = {y: 0, m: 0, sel: '', f: 'all'};
 function dkey(d){ return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate(); }
@@ -1116,7 +1130,7 @@ function calEvents(full){
       if(!tm){ var t2 = text.match(/^\s*(\d{1,2}:\d{2})\s+(.*)$/); if(t2){ tm = t2[1]; text = t2[2]; } }
       var solo = /^\s*갠방\s*[:：]/.test(text);
       var id = dkey(cur.start) + '|' + tm + '|' + text;
-      if(seen[id]){ seen[id].g = 'a'; return; } // [공] 일정: 두 그룹에 다 있으면 한 번만, 두 색으로
+      if(seen[id]){ if(seen[id].g !== String(gi)) seen[id].g = 'a'; return; } // [공] 일정: 두 그룹에 다 있으면 한 번만, 두 색으로 (같은 그룹 안에서 겹친 줄은 그냥 한 번)
       var ev = {g: String(gi), time: tm, text: text, solo: solo, o: gi * 10000 + li, end: isEndLine(text)};
       seen[id] = ev;
       for(var d = new Date(cur.start); d <= cur.end; d.setDate(d.getDate() + 1)){
@@ -1185,6 +1199,7 @@ function renderCal(full){
     for(var dd = from; dd <= nd; dd++){
       var dayNames = {};
       dayEv(dd).forEach(function(e){
+        if(/^🎀\S+ 생일\s*$/.test(e.text)) return; // '🎀이름 생일' 줄은 방송이 아님
         var t = e.text;
         nlist.forEach(function(nm){
           if(t.indexOf(nm) < 0) return;
@@ -1274,6 +1289,7 @@ function renderSchedule(sched, memo){
     day._y = it.y || 0;
     var yest = new Date(); yest.setHours(0,0,0,0); yest.setDate(yest.getDate() - 1);
     day._old = !!(it.end && it.end < yest); // 그저께 이전 = 지난 일정 칸으로
+    day._ym = it.start ? it.start.getFullYear() * 100 + it.start.getMonth() + 1 : 0;
     if(it.date){
       var h = el('div', 'sdh'); h.appendChild(el('b', null, it.date));
       if(it.when === 'today') h.appendChild(el('span', 'sbadge', '오늘'));
@@ -1281,6 +1297,11 @@ function renderSchedule(sched, memo){
     }
     ul.appendChild(day);
   }
+  var soon = new Date(); soon.setHours(0,0,0,0); soon.setDate(soon.getDate() + 60);
+  sched = sched.filter(function(line){ // 자동으로 넣은 생일은 일정 칸에는 두 달 안쪽만 (전체 일정 달력에는 다 나와요)
+    if(!/^\s*(?:\S+\s+)?🎀\S+ 생일\s*$/.test(parseItem(line).text || '')) return true;
+    var it = parseItem(line); return !it.start || it.start <= soon;
+  });
   sched.forEach(function(line){
     var it = parseItem(line);
     if(it.date){
@@ -1315,7 +1336,7 @@ function renderSchedule(sched, memo){
   olds.forEach(function(li){ ol.appendChild(li); });
   // 년도가 바뀌는 곳에 한 번만 파란 줄 "2027년"
   var thisY = new Date().getFullYear();
-  [ol, ul].forEach(function(list){
+  [ul].forEach(function(list){ // 지난 일정은 달별 탭이라 해 구분 줄이 필요 없음
     var prev = thisY;
     [].slice.call(list.children).forEach(function(li){
       if(li._y && li._y !== prev){
@@ -1324,8 +1345,18 @@ function renderSchedule(sched, memo){
       }
     });
   });
+  // 지난 일정 달별 탭 (오래된 달 → 최근 달)
+  var tabs = $('oldTabs'); tabs.innerHTML = '';
+  var yms = []; olds.forEach(function(li){ if(li._ym && yms.indexOf(li._ym) < 0) yms.push(li._ym); });
+  yms.sort(function(a, b){ return a - b; });
+  yms.forEach(function(ym){
+    var y = Math.floor(ym / 100), m = ym % 100;
+    var b = el('button', null, (y !== thisY ? String(y).slice(2) + '년 ' : '') + m + '월');
+    b.type = 'button'; b.dataset.ym = ym; tabs.appendChild(b);
+  });
+  showOldMonth(OLD_YM);
   $('oldBtn').hidden = !olds.length;
-  $('oldBtn').textContent = (SHOW_OLD ? '지난 일정 닫기 ▴' : '지난 일정 ' + olds.length + ' ▾');
+  $('oldBtn').textContent = (SHOW_OLD ? '지난 일정 닫기 ▴' : '지난 일정 ▾');
   $('oldBtn').classList.toggle('on', SHOW_OLD);
   $('oldWrap').hidden = !(SHOW_OLD && olds.length);
   if(!sched.length || !ul.children.length) ul.appendChild(el('li','empty', olds.length ? '앞으로 남은 일정이 없어요' : '등록된 일정이 없어요'));
