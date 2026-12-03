@@ -169,7 +169,11 @@ body.v-cal .hero,body.v-cal #guideMain,body.v-cal #guideSub{display:none}
 .cc{min-height:112px;border:1px solid var(--line);border-radius:9px;padding:5px;background:rgba(255,255,255,.015);cursor:pointer;text-align:left;font:inherit;color:inherit;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;min-width:0}
 .cc .n{font-size:12px;font-weight:800;color:#cfd6ea;margin-bottom:3px}
 .cc.sun .n{color:#ff6b7a}.cc.sat .n{color:#7aa8ff}
-.cc.out{opacity:.25}.cc.past{opacity:.5}
+.cc.out{opacity:.25}
+/* 지난 날짜: 글자는 그대로, 일정 칸 색 배경·왼쪽 색 줄만 연하게 */
+.cc.past .ce.g0{background:rgba(255,138,61,.06);border-color:rgba(255,138,61,.35)}
+.cc.past .ce.g1{background:rgba(76,141,255,.06);border-color:rgba(76,141,255,.35)}
+.cc.past .ce.ga{background:rgba(47,196,154,.06);border-color:rgba(47,196,154,.35)}
 .cc.today{border-color:#fff;background:rgba(255,255,255,.07)}
 .cc.sel{box-shadow:inset 0 0 0 2px #e9c27a}
 .ce{font-size:12px;line-height:1.3;padding:2px 4px;border-radius:5px;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;border-left:3px solid}
@@ -565,13 +569,13 @@ html.light .ptx{color:#2e313a}
 html.light .post.yt .pf .go{color:#c42a3d}
 html.light .post.soop .pf .go{color:#1f62c9}
 html.light .report:hover{border-color:#b9bccb}
-/* ── 일정·소식 잠금 ── */
+/* ── 일정 잠금 (소식은 항상 열림) ── */
 #title{-webkit-user-select:none;user-select:none;touch-action:manipulation}
-body.locked #schedBtn, body.locked #postsBtn{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);color:rgba(255,255,255,.28)}
-body.locked #schedBtn:hover, body.locked #postsBtn:hover{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}
-body.locked #schedCount, body.locked #postsCount{display:none}
+body.locked #schedBtn{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);color:rgba(255,255,255,.28)}
+body.locked #schedBtn:hover{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}
+body.locked #schedCount{display:none}
 body.locked .switch a.calsw, body.locked .switch a.calsw.cur{color:rgba(255,255,255,.28);background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);box-shadow:none}
-html.light body.locked #schedBtn, html.light body.locked #postsBtn{background:#f2f3f6;border-color:#e6e7ec;color:#b3b6c0}
+html.light body.locked #schedBtn{background:#f2f3f6;border-color:#e6e7ec;color:#b3b6c0}
 html.light body.locked .switch a.calsw, html.light body.locked .switch a.calsw.cur{color:#b3b6c0;background:#f2f3f6;border-color:#e6e7ec}
 .switch + .endnote{margin-top:14px}
 .lockpane{text-align:center;padding:44px 22px 36px;word-break:keep-all;overflow-wrap:break-word}
@@ -721,7 +725,7 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
       <div class="lklogos" aria-hidden="true"><img id="lkLogo1" alt=""><img id="lkLogo2" alt=""></div>
       <svg class="lki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       <h2>공식 홈페이지를<br>이용해 주세요</h2>
-      <p>일정과 소식은 11월 30일을 끝으로 더 이상 업데이트하지 않습니다.</p>
+      <p>일정은 11월 30일을 끝으로 더 이상 업데이트하지 않습니다.</p>
       <div class="lkgos"><a class="lkgo" id="lockGo" target="_blank" rel="noopener">공식 홈페이지 ↗</a><a class="lkgo" id="lockGo2" href="https://mbu.team/" target="_blank" rel="noopener" hidden>마범대 공식 홈페이지 ↗</a></div>
     </section>
   </div>
@@ -753,8 +757,8 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
 var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 
-// ── 일정·소식 잠금 ──
-// 일정·메모·소식은 암호화돼서 올라와요 (데이터의 sec 칸).
+// ── 일정 잠금 (소식은 항상 열림) ──
+// 일정·메모는 암호화돼서 올라와요 (데이터의 sec 칸). 목록에 '일정 잠금: 끄기'를 적으면 잠그지 않고 올라와요.
 // 멤버 목록·라이브·멤버 사진·크루 다시보기는 공개 그대로예요.
 // 크루 이름(제목)을 5번 연속 누르면 입력 창이 나와요. 한 번 맞게 넣으면 이 브라우저에서는 계속 열려요. 틀리면 창만 닫혀요.
 // 주소 끝에 #logout 을 붙이면 이 브라우저에서 다시 잠겨요. LOCK_SALT·LOCK_ITER는 build.py와 같아야 해요.
@@ -771,7 +775,7 @@ function lockKey(){
   LOCK_CK = lockImport(raw);
   return LOCK_CK;
 }
-function unsealInto(out, x){ // 푼 일정·메모·소식을 공개 칸에 합침
+function unsealInto(out, x){ // 푼 일정·메모를 공개 칸에 합침
   for(var k in x) if(k !== 'sub') out[k] = x[k];
   (out.sub || []).forEach(function(s){ var e = (x.sub || []).filter(function(t){ return t.key === s.key; })[0]; if(e){ s.schedule = e.schedule; s.memo = e.memo; } });
   return out;
@@ -780,7 +784,7 @@ function openData(d){ // 잠긴 칸(sec)이 있으면 풀어서 합치고, 못 �
   if(!d || !d.locked) return Promise.resolve(d); // 잠그지 않은 데이터 (공개 스위치를 켰을 때 등)
   if(d.sec) LAST_SEC = d.sec;
   var out = {}; for(var k in d) if(k !== 'sec') out[k] = d[k];
-  if(!d.sec) return Promise.resolve(out); // 일정·소식을 빼고 올린 상태
+  if(!d.sec) return Promise.resolve(out); // 일정을 빼고 올린 상태
   return lockKey()
     .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(d.sec.iv)}, k, b64d(d.sec.ct)); })
     .then(function(buf){ delete out.locked; return unsealInto(out, JSON.parse(new TextDecoder().decode(buf))); },
@@ -1569,7 +1573,7 @@ function route(){
   var sch = ph.view === 'schedule', pst = ph.view === 'posts', cal = ph.view === 'cal';
   var crw = ph.view === 'crew' && !ph.pg; // 크루 다시보기는 엠비크루 페이지에만
   var lnk = ph.view === 'links' && !!ph.pg; // 링크는 마범대 페이지에만
-  var lk = !!(lastData && lastData.locked) && (sch || pst || cal); // 잠긴 화면 → 공식 홈페이지 안내
+  var lk = !!(lastData && lastData.locked) && (sch || cal); // 잠긴 화면(일정·전체 일정) → 공식 홈페이지 안내. 소식은 항상 열림
   var lkCal = lk && cal; // 전체 일정: 위 안내 칸 없이 두 크루 로고 + 보라색 안내 + 두 크루 홈페이지 버튼
   $('lockWrap').hidden = !lk;
   document.body.classList.toggle('lk-cal', lkCal);
@@ -1578,7 +1582,7 @@ function route(){
     $('lockGo').href = mbu ? 'https://mbu.team/' : 'https://officialmbcrew.com/';
     $('lockGo').textContent = (mbu ? '마범대' : '엠비크루') + ' 공식 홈페이지 ↗';
     $('lockGo2').hidden = !cal;
-    sch = pst = cal = false;
+    sch = cal = false;
   }
   $('schedule').hidden = !sch; $('posts').hidden = !pst; $('cal').hidden = !cal; $('crew').hidden = !crw; $('links').hidden = !lnk; $('home').hidden = sch || pst || cal || crw || lnk || lk;
   document.body.classList.toggle('v-cal', cal || lkCal);
