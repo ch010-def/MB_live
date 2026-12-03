@@ -762,11 +762,11 @@ function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.classN
 // 멤버 목록·라이브·멤버 사진·크루 다시보기는 공개 그대로예요.
 // 크루 이름(제목)을 5번 연속 누르면 입력 창이 나와요. 한 번 맞게 넣으면 이 브라우저에서는 계속 열려요. 틀리면 창만 닫혀요.
 // 주소 끝에 #logout 을 붙이면 이 브라우저에서 다시 잠겨요. LOCK_SALT·LOCK_ITER는 build.py와 같아야 해요.
-var LOCK_SALT = 'mb_live/lock/v1', LOCK_ITER = 200000, LOCK_LS = 'mbLockKey', LOCK_CK = null, LAST_SEC = null;
+var LOCK_SALT = 'mb_live/lock/v1', LOCK_ITER = 200000, LOCK_LS = 'mbLockKey', LOCK_CK = null, LAST_SEC = null, LAST_RAW = null, LOCK_MEM = null; // LOCK_MEM: 저장이 막힌 브라우저에서 이 탭에서만 쓰는 열쇠
 function b64d(s){ var b = atob(s), u = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 function b64e(buf){ var u = new Uint8Array(buf), s = ''; for(var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
-function lockRaw(){ try{ return localStorage.getItem(LOCK_LS); }catch(e){ return null; } }
-function lockForget(){ LOCK_CK = null; try{ localStorage.removeItem(LOCK_LS); localStorage.removeItem('mbShared'); }catch(e){} }
+function lockRaw(){ try{ return localStorage.getItem(LOCK_LS) || LOCK_MEM; }catch(e){ return LOCK_MEM; } }
+function lockForget(){ LOCK_CK = null; LOCK_MEM = null; try{ localStorage.removeItem(LOCK_LS); localStorage.removeItem('mbShared'); }catch(e){} }
 function lockImport(raw){ return crypto.subtle.importKey('raw', b64d(raw), 'AES-GCM', false, ['decrypt']); }
 function lockKey(){
   if(LOCK_CK) return LOCK_CK;
@@ -782,7 +782,7 @@ function unsealInto(out, x){ // 푼 일정·메모를 공개 칸에 합침
 }
 function openData(d){ // 잠긴 칸(sec)이 있으면 풀어서 합치고, 못 풀면 locked 표시를 단 공개 칸 그대로
   if(!d || !d.locked) return Promise.resolve(d); // 잠그지 않은 데이터 (공개 스위치를 켰을 때 등)
-  if(d.sec) LAST_SEC = d.sec;
+  if(d.sec){ LAST_SEC = d.sec; LAST_RAW = d; }
   var out = {}; for(var k in d) if(k !== 'sec') out[k] = d[k];
   if(!d.sec) return Promise.resolve(out); // 일정을 빼고 올린 상태
   return lockKey()
@@ -812,8 +812,10 @@ lockOut(); window.addEventListener('hashchange', lockOut);
       .then(function(bits){ raw = b64e(bits); return lockImport(raw); })
       .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(LAST_SEC.iv)}, k, b64d(LAST_SEC.ct)); })
       .then(function(){
-        try{ localStorage.setItem(LOCK_LS, raw); localStorage.removeItem('mbShared'); }catch(err){ shut(); return; }
-        location.reload();
+        LOCK_MEM = raw; // 저장이 막혀도 이 탭에서는 열림
+        try{ localStorage.setItem(LOCK_LS, raw); localStorage.removeItem('mbShared'); }catch(err){}
+        LOCK_CK = null; shut();
+        openData(LAST_RAW).then(function(d){ if(d && !d.locked){ render(d); route(); } load(false); }); // 새로고침 없이 바로 열기
       }, shut);
   });
 })();
