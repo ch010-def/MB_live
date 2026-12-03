@@ -1397,11 +1397,12 @@ def birthday_lines(sched, bdays, years):
         for tag, bmo, bd, nm in bdays:
             if (bmo, bd) == (mo, d) and nm.lstrip("=") in line:
                 have.add((y, mo, d, nm))
-    first = min(years + [(today.year, 1)])  # 가장 오래된 달력 파일의 달부터 (그 전 생일은 넣지 않음)
+    # 자동 생일은 오늘부터만 넣음. 오늘 이전 생일은 메모에 직접 적은 것만 보임
+    tdy = (today.year, today.month, today.day)
     out = []
-    for y in range(first[0], BDAY_UNTIL + 1):
+    for y in range(today.year, BDAY_UNTIL + 1):
         for tag, mo, d, nm in bdays:
-            if (y, mo) < first:
+            if (y, mo, d) < tdy:
                 continue
             try:
                 dt = datetime(y, mo, d)
