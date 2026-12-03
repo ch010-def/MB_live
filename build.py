@@ -1236,11 +1236,19 @@ def read_gist(url):
 LINK_GIST_RE = re.compile(r"^\s*#?\s*(지난\s*일정|일정|다시\s*보기)\s*모음\s*[:：]\s*(https?://\S+)\s*$")
 
 
+LOCK_LINE_RE = re.compile(r"^\s*일정\s*잠금\s*[:：]\s*(\S+)")
+LOCK_OFF_WORDS = ("끄기", "끔", "꺼짐", "끄", "해제", "풀기", "풀림", "열기", "열림", "공개", "off", "없음", "아니오", "x", "0")
+
+
 def take_link_gists(text):
     """목록에서 '일정 모음: 주소'·'다시보기 모음: 주소' 줄을 떼어 냄 (목록 어느 파일·어느 줄에 있어도 돼요).
     반환: (나머지 목록, {"sched": 주소, "past": 주소, "vod": 주소})"""
     keep, urls = [], {}
     for raw in text.splitlines():
+        lk = LOCK_LINE_RE.match(raw)
+        if lk:  # '일정 잠금: 끄기' → 일정도 누구나 보게
+            urls["lock"] = "off" if lk.group(1).strip().lower() in LOCK_OFF_WORDS else "on"
+            continue
         m = LINK_GIST_RE.match(raw)
         if m:
             kind = "past" if m.group(1).startswith("지난") else ("sched" if m.group(1) == "일정" else "vod")
@@ -1436,8 +1444,9 @@ def need_deploy(code):
 # 화면(index.html)의 LOCK_SALT·LOCK_ITER와 값이 같아야 해요.
 LOCK_SALT = b"mb_live/lock/v1"
 LOCK_ITER = 200000
-SECRET_KEYS = ("schedule", "memo", "posts", "postsUpdated", "schedSrc", "pastSrc")
+SECRET_KEYS = ("schedule", "memo", "schedSrc", "pastSrc")  # 소식(posts)은 잠그지 않아요 (누구나 봄)
 _LOCK_KEY = []
+SCHED_LOCK = ["on"]  # 목록의 '일정 잠금: 켜기/끄기' (줄이 없으면 켜기)
 
 
 def site_open():
@@ -1455,11 +1464,11 @@ def lock_key():
 
 
 def seal(data):
-    """일정·소식을 잠근 결과. 비밀번호가 없거나 암호화에 실패하면 일정·소식을 뺀 공개 칸만 (locked 표시)"""
+    """일정·메모를 잠근 결과. 비밀번호가 없거나 암호화에 실패하면 일정·메모를 뺀 공개 칸만 (locked 표시)"""
     sec = {k: data.get(k) for k in SECRET_KEYS}
     sec["sub"] = [{"key": s.get("key"), "schedule": s.get("schedule", []), "memo": s.get("memo", [])} for s in data.get("sub", [])]
     pub = {k: v for k, v in data.items() if k not in SECRET_KEYS}
-    pub.update({"schedule": [], "memo": [], "posts": [], "locked": True})
+    pub.update({"schedule": [], "memo": [], "locked": True})
     pub["sub"] = [dict(s, schedule=[], memo=[]) for s in data.get("sub", [])]
     key = lock_key()
     if key:
@@ -1547,7 +1556,8 @@ def main():
             text = f.read()
     if not text.strip():
         print("MEMBER_LIST 설정이 비어 있어요. Settings → Secrets and variables → Actions → Secrets에 넣어 주세요.")
-    text, link_urls = take_link_gists(text)  # 다른 Gist 주소 줄 (일정 모음·다시보기 모음)
+    text, link_urls = take_link_gists(text)  # 다른 Gist 주소 줄 (일정 모음·다시보기 모음), '일정 잠금' 줄
+    SCHED_LOCK[0] = link_urls.get("lock", "on")
     text, secs = take_sections(text)  # '멤버 사진'·'다시보기' 칸은 멤버 목록과 따로 처리
     pic_list = parse_pics(secs["pics"])
     prev_data = load_prev()
@@ -1617,12 +1627,7 @@ def main():
             due = (datetime.now(timezone.utc) - datetime.fromisoformat(posts_updated)).total_seconds() >= POST_EVERY
         except Exception:
             due = True
-        # 비밀번호가 없어서 소식을 올릴 수 없는 동안에는 가져오지도 않음 (헛수고 + 유튜브 로봇 확인 위험)
-        posts_off = not site_open() and not lock_key()
-        if posts_off:
-            print("SITE_PASSWORD가 없어서 소식은 가져오지 않음 (어차피 올리지 않아요)")
-            posts = []
-        elif due or os.environ.get("POSTS_FORCE"):
+        if due or os.environ.get("POSTS_FORCE"):
             POST_DEADLINE[0] = time.time() + 90  # 소식은 최대 약 1분 반까지만 (소식을 가져오는 실행에서만, 그만큼 페이지 반영이 늦어질 수 있어요)
             with ThreadPoolExecutor(6) as ex:  # 라이브 확인(8개)보다 적게 (유튜브 로봇 확인 위험 줄이기)
                 lists = list(ex.map(lambda mr: member_posts(mr[0][1], mr[1]["name"], [p for p in prev_posts if p.get("pg", "") == mr[0][0]], mr[0][0]),
@@ -1681,16 +1686,16 @@ def main():
         page = f.read()
     import hashlib
     data["code"] = hashlib.md5(page.encode("utf-8")).hexdigest()[:10]  # 화면 파일 버전 (사이트 화면이 옛 버전인지 알아보는 데 씀)
-    if site_open():
+    if site_open() or SCHED_LOCK[0] == "off":
         out = data
-        print("공개: SITE_OPEN=1 이라 일정·소식도 잠그지 않고 올림")
+        print("공개: 일정도 잠그지 않고 올림 (%s)" % ("SITE_OPEN=1" if site_open() else "목록의 '일정 잠금: 끄기'"))
     else:
         out = seal(data)
         if out.get("sec"):
-            print("잠금: 일정·소식을 비밀번호로 암호화해서 올림")
+            print("잠금: 일정을 비밀번호로 암호화해서 올림 (소식은 공개)")
         elif not lock_key():
-            print("⚠️ SITE_PASSWORD가 없어서 일정·소식은 빼고 올림 (라이브는 정상 업데이트). "
-                  "Settings → Secrets and variables → Actions → Secrets에 SITE_PASSWORD를 넣으면 일정·소식도 올라가요.")
+            print("⚠️ SITE_PASSWORD가 없어서 일정은 빼고 올림 (라이브·소식은 정상 업데이트). "
+                  "Settings → Secrets and variables → Actions → Secrets에 SITE_PASSWORD를 넣으면 일정도 올라가요.")
     blob = json.dumps(out, ensure_ascii=False).replace("<", "\\u003c")  # 글 내용 속 '<' 때문에 페이지가 깨지지 않도록
     with open(os.path.join(site, "index.html"), "w", encoding="utf-8") as f:
         f.write(page.replace("__DATA__", blob))
