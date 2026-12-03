@@ -153,6 +153,14 @@ body.v-cal .hero,body.v-cal #guideMain,body.v-cal #guideSub{display:none}
 .calsavebox button.go{background:#7a5cff;border-color:#7a5cff;color:#fff}
 .calsavebox button:disabled{opacity:.6;cursor:wait}
 .calsavebox small{flex-basis:100%;color:var(--muted);font-size:12px}
+.imgview{position:fixed;inset:0;z-index:70;background:#0b0c10;overflow:auto;-webkit-overflow-scrolling:touch}
+.imgview[hidden]{display:none}
+.ivbar{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:10px 14px;background:#13141b;border-bottom:1px solid var(--line);z-index:1}
+.ivbar b{flex:1;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ivbar .ivdl,.ivbar button{flex:none;font:inherit;font-size:14px;font-weight:800;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:#fff;cursor:pointer;text-decoration:none}
+.ivbar .ivdl{background:#7a5cff;border-color:#7a5cff}
+.ivtip{margin:10px 14px 0;color:#9aa0b4;font-size:12.5px}
+.imgview img{display:block;width:100%;max-width:1170px;margin:10px auto 30px;border-radius:8px}
 .calbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .calleg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .calleg b{display:inline-flex;align-items:center;gap:5px;font-weight:700}
@@ -706,9 +714,9 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
       <div class="caltop">
         <h3 id="calTitle"></h3>
         <div class="calf" id="calF"></div>
-        <div class="calnav"><button type="button" id="calPrev" aria-label="지난달">‹</button><button type="button" id="calToday">오늘</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" class="calsave" id="calSave">🖼 <span class="t">이미지 </span>저장</button></div>
+        <div class="calnav"><button type="button" id="calPrev" aria-label="지난달">‹</button><button type="button" id="calToday">오늘</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" class="calsave" id="calSave">🖼 <span class="t">이미지 </span>보기</button></div>
       </div>
-      <div class="calsavebox" id="calSaveBox" hidden><b id="calSaveT"></b><button type="button" class="go" data-f="all">전체</button><button type="button" class="go" data-f="0">엠비크루</button><button type="button" class="go" data-f="1">마범대</button><button type="button" id="calSaveX">닫기</button><small>고른 달력을 PPT 달력 모양 그림(PNG)으로 저장해요. 아이폰은 그림이 열리면 길게 눌러 사진에 저장하세요.</small></div>
+      <div class="calsavebox" id="calSaveBox" hidden><button type="button" class="go" data-f="all">전체</button><button type="button" class="go" data-f="0">엠비크루</button><button type="button" class="go" data-f="1">마범대</button><button type="button" id="calSaveX">닫기</button><small>고른 달력을 PPT 달력 모양 그림으로 보여줘요. 그림 위쪽 다운로드 버튼으로 저장할 수 있어요.</small></div>
       <div class="calbar"><div class="calleg" id="calLeg"></div></div>
       <div class="caldow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
       <div class="calgrid" id="calGrid"></div>
@@ -757,6 +765,11 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
     <p class="backup-tip" id="backupTip" hidden>처음 열면 영어로 된 안내 화면(rawgit.hack)이 나와요. 놀라지 말고 <b>빨간 「Open the page」 버튼</b>을 누르면 라이브 화면이 열려요.</p>
   </div>
 </main>
+<div class="imgview" id="imgView" hidden>
+  <div class="ivbar"><b id="ivTitle"></b><a class="ivdl" id="ivDl" download>⬇ 다운로드</a><button type="button" id="ivX">닫기</button></div>
+  <p class="ivtip">아이폰에서 다운로드가 안 되면 그림을 길게 눌러 '사진에 저장'을 누르세요.</p>
+  <img id="ivImg" alt="달력 그림">
+</div>
 <div class="lkdim" id="lkDim" hidden>
   <form class="lkbox" id="lkForm">
     <input type="text" id="lkPw" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="입력">
@@ -1184,7 +1197,6 @@ function renderCal(full){
   $('calTitle').textContent = CAL.y + '년 ' + (CAL.m + 1) + '월';
   var away = CAL.y !== now.getFullYear() || CAL.m !== now.getMonth(); // 다른 달을 보고 있으면 '오늘로' 버튼을 눈에 띄게
   $('calToday').classList.toggle('away', away); $('calToday').textContent = away ? '오늘로' : '오늘';
-  $('calSaveT').textContent = CAL.y + '년 ' + (CAL.m + 1) + '월 그림 저장:';
   var leg = $('calLeg'); leg.innerHTML = '';
   grps.slice(0, 2).forEach(function(g, i){ var b = el('b'); b.appendChild(calTag(String(i), grps)); b.appendChild(document.createTextNode(g.label)); leg.appendChild(b); });
   var lb = el('b'); lb.appendChild(calTag('a', grps)); lb.appendChild(document.createTextNode('같이 하는 일정')); leg.appendChild(lb);
@@ -1309,7 +1321,7 @@ function calMove(n){ // 달을 넘기면 그 달의 오늘(없으면 1일)을 �
 $('calPrev').onclick = function(){ calMove(-1); };
 $('calNext').onclick = function(){ calMove(1); };
 $('calToday').onclick = function(){ CAL.y = 0; if(lastData) renderCal(lastData); };
-// ── 전체 일정 → 그림(PNG)으로 저장 (예전 PPT 달력 모양) ──
+// ── 전체 일정 → 그림(PNG)으로 보기·다운로드 (예전 PPT 달력 모양) ──
 // 칸 안 순서: ① 엠비크루 크루 방송(베이지 상자) ② 마범대·공통 ③ 생일 ④ 엠비크루 개인 방송. 같은 묶음 안에서는 시간 없는 것 먼저, 그다음 시간 순서. 갠방 줄은 넣지 않아요
 $('calSave').onclick = function(){ $('calSaveBox').hidden = !$('calSaveBox').hidden; };
 $('calSaveX').onclick = function(){ $('calSaveBox').hidden = true; };
@@ -1319,7 +1331,7 @@ $('calSaveX').onclick = function(){ $('calSaveBox').hidden = true; };
     var all = document.querySelectorAll('#calSaveBox .go'); [].forEach.call(all, function(x){ x.disabled = true; });
     var done = function(){ [].forEach.call(all, function(x){ x.disabled = false; }); };
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-    ready.then(function(){ return calImage(lastData, CAL.y, CAL.m, b.dataset.f); }).then(done, done);
+    ready.then(function(){ return calImage(lastData, CAL.y, CAL.m, b.dataset.f); }).then(function(r){ done(); if(r) showCalImage(r); }, done);
   };
 });
 function calImage(full, Y, Mo, f){
@@ -1432,17 +1444,22 @@ function calImage(full, Y, Mo, f){
   [['#e9a27a', labels[0]], ['#8fa6e8', labels[1]], ['#6fd3ae', '같이 하는 일정']].forEach(function(p){
     ctx.fillStyle = p[0]; ctx.fillRect(lx, ly2 - 12, 14, 14); ctx.fillStyle = '#dfe4f5'; ctx.fillText(p[1], lx + 20, ly2); lx += ctx.measureText(p[1]).width + 46;
   });
+  var label = Y + '년 ' + (Mo + 1) + '월 · ' + (f === 'all' ? '전체' : labels[+f]);
   var name = '일정_' + Y + '-' + String(Mo + 1).padStart(2, '0') + '_' + (f === 'all' ? '전체' : labels[+f]) + '.png';
   return new Promise(function(res){
-    cv.toBlob(function(blob){
-      if(!blob){ res(); return; }
-      var url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
-      res(cv);
-    }, 'image/png');
+    cv.toBlob(function(blob){ res(blob ? {blob: blob, name: name, label: label} : null); }, 'image/png');
   });
 }
+var IV_URL = null;
+function showCalImage(r){ // 그림을 먼저 보여주고, 위쪽 다운로드 버튼으로 저장
+  if(IV_URL) URL.revokeObjectURL(IV_URL);
+  IV_URL = URL.createObjectURL(r.blob);
+  $('ivImg').src = IV_URL; $('ivDl').href = IV_URL; $('ivDl').download = r.name; $('ivTitle').textContent = r.label;
+  $('imgView').hidden = false; $('imgView').scrollTop = 0; document.body.style.overflow = 'hidden';
+}
+function hideCalImage(){ $('imgView').hidden = true; document.body.style.overflow = ''; }
+$('ivX').onclick = hideCalImage;
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !$('imgView').hidden) hideCalImage(); });
 function renderSchedule(sched, memo){
   var ul = $('schedList'); ul.innerHTML = '';
   var upcoming = 0;
