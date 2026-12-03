@@ -1480,8 +1480,8 @@ function renderSchedule(sched, memo){
     ul.appendChild(day);
   }
   var soon = new Date(); soon.setHours(0,0,0,0); soon.setDate(soon.getDate() + 60);
-  sched = sched.filter(function(line){ // 자동으로 넣은 생일은 일정 칸에는 두 달 안쪽만 (전체 일정 달력에는 다 나와요)
-    if(!/^\s*(?:\S+\s+)?🎀\S+ 생일\s*$/.test(parseItem(line).text || '')) return true;
+  sched = sched.filter(function(line){ // 자동으로 넣은 생일·창단일은 일정 칸에는 두 달 안쪽만 (전체 일정 달력에는 다 나와요)
+    if(!/^\s*🎀\S+ (생일|창단일)\s*$/.test(parseItem(line).text || '')) return true; // '🎀이름 생일', '🎀마범대 창단일'
     var it = parseItem(line); return !it.start || it.start <= soon;
   });
   sched.forEach(function(line){
