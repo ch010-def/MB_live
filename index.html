@@ -78,6 +78,139 @@ main{max-width:720px;margin:0 auto;padding:0 14px 56px}
 .vseason{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
 .vseason button{font:inherit;font-size:13px;font-weight:800;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
 .vseason button.on{color:#fff;background:var(--panel-2);border-color:#4a4e66}
+/* 대회 (마범대 화면) */
+.cupbox{padding:16px}
+.cup-ttl{margin:2px 0 12px;font-size:20px;text-align:center;word-break:keep-all}
+.cup-next{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(76,141,255,.12);border:1px solid rgba(76,141,255,.4);font-size:14px;line-height:1.45;word-break:keep-all}
+.cup-next b{color:#8fb4ff;margin-right:6px}
+.cup-tabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
+.cup-tabs button{font:inherit;font-size:14px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer}
+.cup-tabs button.on{background:var(--accent-2);border-color:var(--accent-2);color:#fff;font-weight:700}
+.cup-swipe{display:none;font-size:12px;color:var(--muted);text-align:center;margin:0 0 6px}
+.cup-calw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cup-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden;word-break:keep-all}
+.cup-cal .hd{background:var(--panel-2);text-align:center;padding:8px 0;font-weight:700;font-size:14px;border-bottom:1px solid var(--line)}
+.cup-cal .cc2{min-height:92px;padding:5px 4px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cup-cal>:nth-child(7n){border-right:0}
+.cup-cal .d{font-size:13px;font-weight:700;margin:0 0 4px 2px}
+.cup-cal .sat{color:#5aa2ff}.cup-cal .sun{color:#ff6b6b}
+.cup-cal .cc2.past{background:rgba(0,0,0,.25)}.cup-cal .cc2.past .ev{opacity:.6}
+.cup-cal .cc2.today{outline:2px solid #4c8dff;outline-offset:-2px;background:rgba(76,141,255,.13)}
+.cup-cal .ev{margin-bottom:4px;border-radius:4px;overflow:hidden;text-align:center}
+.cup-cal .ev .t{color:#fff;font-weight:700;font-size:12.5px;padding:6px 3px;line-height:1.25}
+.cup-cal .ev .tm{background:#eef0f5;color:#333;font-size:12px;padding:4px 2px}
+.cup-cal .ev .tm.late{background:#fde9dd;color:#c0392b;font-weight:700}
+.cup-cal .ev .pl{background:#fff4d6;color:#7a5a00;font-size:11px;padding:3px 2px}
+.cup-cal .ev.final .t{font-size:15px}.cup-cal .ev.final .tm{background:#fff4d6}
+.cup-notes{margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--muted)}
+.cup-notes li::before{content:"※ "}
+.cup-list{margin-top:14px}
+.cup-list .li2{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px;word-break:keep-all}
+.cup-list .li2 .dd{width:128px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+.cup-list .li2 .tg{width:10px;height:10px;border-radius:3px;flex:none}
+.cup-list .li2.past{opacity:.5}
+.cup-lines{margin:0;padding:0;list-style:none}
+.cup-lines li{padding:11px 12px;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;margin-bottom:8px;font-size:15px;line-height:1.45;word-break:keep-all}
+.cup-lines li.gap{border:0;background:none;padding:2px;margin:0}
+.cup-vote{margin-bottom:14px;padding:12px 14px;border-radius:12px;background:rgba(76,141,255,.1);border:1px solid rgba(76,141,255,.35)}
+.cup-vote b{display:block;font-size:13px;color:#8fb4ff;margin-bottom:6px}
+.cup-vote ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.6;word-break:keep-all}
+.cup-rtop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}
+.cup-rtop div{display:flex;align-items:center;justify-content:center;min-height:74px;padding:12px 10px;border-radius:12px;text-align:center;font-size:16px;font-weight:800;line-height:1.35;word-break:keep-all;background:linear-gradient(180deg,rgba(122,92,255,.22),rgba(122,92,255,.08));border:1px solid rgba(122,92,255,.5);color:var(--ink)}
+.cup-rlist{margin:0;padding:0;list-style:none;counter-reset:r}
+.cup-rlist li{counter-increment:r;display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45;word-break:keep-all}
+.cup-rlist li::before{content:counter(r);flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:var(--panel-2);border:1px solid var(--line);color:var(--muted)}
+.cup-staff{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding:12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line)}
+.cup-staff b{font-size:13px;color:var(--muted);margin-right:4px}
+.cup-staff span{padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:700}
+.cup-book [hidden]{display:none!important}
+.cup-book{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.cup-book .bh{text-align:center;margin-bottom:10px}
+.cup-book .bh b{display:block;font-size:17px}
+.cup-book .bh small{display:block;margin-top:3px;font-size:11.5px;letter-spacing:.06em;color:var(--muted)}
+.cup-book .bt{display:flex;gap:6px;margin-bottom:10px}
+.cup-book .bt input{flex:1;min-width:0;font:inherit;font-size:14px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink)}
+.cup-book .bt button{flex:none;font:inherit;font-size:13px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);cursor:pointer}
+.cup-book details{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--panel-2);overflow:hidden}
+.cup-book summary{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;list-style:none;font-weight:700;font-size:15px}
+.cup-book summary::-webkit-details-marker{display:none}
+.cup-book summary::after{content:"▾";margin-left:6px;color:var(--muted);transition:transform .15s}
+.cup-book details[open] summary::after{transform:rotate(180deg)}
+.cup-book .cn{flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--accent-2);color:#fff;font-size:13.5px;font-weight:800}
+.cup-book .ct{flex:1;word-break:keep-all}
+.cup-book .cc3{font-size:12px;color:var(--muted);font-weight:600}
+.cup-book .in{margin:0;padding:0 12px 10px;font-size:14px;color:var(--muted)}
+.cup-book .it{display:flex;gap:10px;padding:10px 12px;border-top:1px solid var(--line);font-size:14.5px;line-height:1.55;word-break:keep-all;background:var(--panel)}
+.cup-book .it.sub{padding-left:30px;font-size:14px}
+.cup-book .it .no{flex:none;min-width:38px;font-size:12.5px;font-weight:800;color:#a99bff;padding-top:2px;font-variant-numeric:tabular-nums}
+.cup-book .it .tx{flex:1;min-width:0}
+.cup-book .it .mo{margin-top:4px}
+.cup-book .it .dan{margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(255,190,80,.1);border-left:3px solid rgba(255,190,80,.6);font-size:13.5px}
+.cup-book .bn{margin:12px 2px 0;font-size:13px;color:var(--muted);word-break:keep-all}
+.cup-tbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.cup-tbar .tb{font:inherit;font-size:13.5px;font-weight:700;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);cursor:pointer}
+.cup-tbar .tb.on{background:var(--accent-2);border-color:var(--accent-2);color:#fff}
+.cup-tbar .tb:disabled{opacity:.5;cursor:default}
+.cup-hint{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.cup-teams{display:grid;grid-template-columns:1fr;gap:8px}
+.cup-team{border:1px solid var(--line);background:var(--panel-2);border-radius:12px;overflow:hidden}
+.cup-team.seed{border-color:rgba(233,194,122,.6)}
+.cup-team.sel{box-shadow:0 0 0 2px var(--accent-2)}
+.cup-team .hd2{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;flex-wrap:wrap}
+.cup-team .hd2 input{width:18px;height:18px;margin:0;accent-color:var(--accent-2);flex:none;cursor:pointer}
+.cup-team .no{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+.tn{font-size:16px}
+.st{color:#f5c518;font-size:14px;letter-spacing:-1px}
+.sd{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(233,194,122,.18);border:1px solid rgba(233,194,122,.55);color:var(--gold)}
+.cup-team .sum{margin-left:auto;display:flex;gap:4px;align-items:center;font-size:12.5px;color:var(--muted)}
+.cup-team .sum::after{content:"▾";margin-left:4px}
+.cup-team.open .sum::after{content:"▴"}
+.rc{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+.rc.rT,.pchip.rT i{background:rgba(76,141,255,.2);color:#8fb4ff}
+.rc.rZ,.pchip.rZ i{background:rgba(176,108,255,.22);color:#cfa6ff}
+.rc.rP,.pchip.rP i{background:rgba(240,180,41,.2);color:#f3c95a}
+.cup-team .roster{border-top:1px solid var(--line);padding:6px 12px 10px;background:var(--panel)}
+.cup-team .empty{font-style:normal;font-size:13px;color:var(--muted)}
+.tr2{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
+.tr2:last-child{border-bottom:0}
+.tr2 .tl,.cup-cmp .tl{flex:none;width:58px;font-size:12.5px;font-weight:800;color:var(--muted);padding-top:4px}
+.cs{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.pchip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 4px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);font-size:13.5px;line-height:1.2;white-space:nowrap}
+.pchip i{font-style:normal;font-size:10.5px;font-weight:800;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.cup-team .roster .pchip{background:var(--panel-2)}
+.cup-cmp{width:100%;border-collapse:collapse;table-layout:fixed}
+.cup-cmp th,.cup-cmp td{border:1px solid var(--line);padding:8px;vertical-align:top;text-align:left}
+.cup-cmp th{background:var(--panel-2);font-size:14px}
+.cup-cmp th.tl{width:64px}
+.cup-cmp td .pchip{margin:2px 3px 2px 0}
+.cup-cmp tr.tot td{background:rgba(122,92,255,.08)}
+.cup-cmp tr.gap td{background:rgba(255,190,80,.06)}
+.cup-cmp .none{color:var(--muted)}
+@media(min-width:640px){.cup-teams{grid-template-columns:1fr 1fr}.cup-team.open{grid-column:1/-1}}
+.cup-maps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cup-maps button{font:inherit;color:var(--ink);background:var(--panel-2);border:2px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;text-align:center}
+.cup-maps button.on{border-color:var(--accent-2)}
+.cup-maps img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#000}
+.cup-maps .nm{display:block;margin-top:6px;font-size:14px;font-weight:700}
+.cup-map{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--panel-2)}
+.cup-map h3{margin:0 0 10px;font-size:17px}
+.cup-map .big{display:block;width:100%;max-width:420px;margin:0 auto 12px;border-radius:10px;cursor:zoom-in;background:#000}
+.cup-map table{width:100%;border-collapse:collapse;font-size:14px}
+.cup-map th,.cup-map td{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top;word-break:keep-all}
+.cup-map th{width:86px;color:var(--muted);font-weight:600;white-space:nowrap}
+.cup-map details{margin-top:10px}
+.cup-map summary{cursor:pointer;color:#a99bff;font-weight:700;font-size:14px;padding:6px 0}
+.cup-map details h4{margin:12px 0 4px;font-size:14px}
+.cup-map details ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.55;color:var(--ink);word-break:keep-all}
+.cup-empty{color:var(--muted);text-align:center;padding:20px 0;font-size:14px}
+@media(max-width:520px){
+  .cupbox{padding:10px}
+  .cup-cal{min-width:560px}.cup-swipe{display:block}
+  .cup-maps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cup-rtop{grid-template-columns:repeat(3,minmax(0,1fr))}.cup-rtop div{font-size:14px;min-height:64px;padding:10px 6px}
+  .cup-rlist li{font-size:14px}
+  .cup-list .li2{font-size:13px}.cup-list .li2 .dd{width:112px}
+}
 .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .vitem{display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink)}
 .vitem:hover{border-color:var(--fun)}
@@ -161,6 +294,7 @@ body.v-cal .hero,body.v-cal #guideMain,body.v-cal #guideSub{display:none}
 .ivbar .ivdl{background:#7a5cff;border-color:#7a5cff}
 .ivtip{margin:10px 14px 0;color:#9aa0b4;font-size:12.5px}
 .imgview img{display:block;width:100%;max-width:1170px;margin:10px auto 30px;border-radius:8px}
+.imgview.wide img{max-width:none;margin:10px 14px 30px}
 .calbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .calleg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .calleg b{display:inline-flex;align-items:center;gap:5px;font-weight:700}
@@ -589,6 +723,24 @@ html.light .vhome .tx small{color:#6b4fa8}
 html.light .vhome .go,html.light .vitem .pl{color:#7a4fd0}
 html.light .vseason button.on,html.light .tab.on{color:var(--ink);background:#f2f3f6;border-color:#b9bccb}
 html.light .vitem .li{color:#5b2fb0;background:#f3eafe;border-color:#d9c8fb}
+html.light .cup-cal .cc2.past{background:#f1f2f5}
+html.light .cup-cal .cc2.today{background:#eaf1ff}
+html.light .cup-next{background:#eef4ff;border-color:#c6d8ff}
+html.light .cup-next b{color:#2b5fd9}
+html.light .cup-map summary{color:#5b2fb0}
+html.light .cup-vote{background:#eef4ff;border-color:#c6d8ff}
+html.light .cup-vote b{color:#2b5fd9}
+html.light .cup-rtop div{background:#f3eefe;border-color:#d9c8fb}
+html.light .cup-book .it .no{color:#5b2fb0}
+html.light .cup-book .cn{background:var(--accent)}
+html.light .cup-book .it .dan{background:#fff6e3;border-left-color:#f0c060}
+html.light .sd{color:#8a5a00;background:#fff4d6;border-color:#f0d58f}
+html.light .st{color:#d49b00}
+html.light .rc.rT,html.light .pchip.rT i{background:#e3edff;color:#1f5fd6}
+html.light .rc.rZ,html.light .pchip.rZ i{background:#f1e6ff;color:#7a2fd0}
+html.light .rc.rP,html.light .pchip.rP i{background:#fff1cc;color:#946200}
+html.light .cup-tbar .tb.on{background:var(--accent);border-color:var(--accent)}
+html.light .cup-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 html.light .vitem .ep{color:#5b2fb0;background:#f3eafe;border-color:#d9c8fb}
 /* 소식 */
 html.light .who .av b{color:var(--ink)}
@@ -669,6 +821,10 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           링크
         </a>
+        <a class="sched-btn" href="#mbu/cup" id="cupBtn" title="대회 일정·정보" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          대회
+        </a>
         </div>
       </div>
       <div class="count" id="meta">불러오는 중…</div>
@@ -723,6 +879,15 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
       <div class="calday" id="calDay"></div>
     </section>
     <section class="card calsolo" id="calSolo" hidden></section>
+  </div>
+  <div id="cup" hidden>
+    <a class="back" href="#">← <i class="lv"></i>라이브 · 멤버 목록으로</a>
+    <section class="card cupbox">
+      <h2 class="cup-ttl" id="cupTitle"></h2>
+      <div class="cup-next" id="cupNext" hidden></div>
+      <div class="cup-tabs" id="cupTabs" role="tablist"></div>
+      <div id="cupBody"></div>
+    </section>
   </div>
   <div id="links" hidden>
     <a class="back" href="#">← <i class="lv"></i>라이브 · 멤버 목록으로</a>
@@ -880,7 +1045,7 @@ function showBackup(d, ago){
 // 주소 뒤 #으로 페이지와 화면을 구분: (없음)/#schedule/#posts = 기본 페이지, #mbu, #mbu/schedule, #mbu/posts = 계열사 페이지
 function parseHash(){
   var h = location.hash.replace(/^#/, ''), parts = h.split('/');
-  var views = {schedule: 1, posts: 1, crew: 1, links: 1};
+  var views = {schedule: 1, posts: 1, crew: 1, links: 1, cup: 1};
   if(parts[0] === 'cal') return {pg: '', view: 'cal'}; // 전체 일정 (두 그룹 달력)
   if(views[parts[0]]) return {pg: '', view: parts[0]};
   return {pg: parts[0] || '', view: views[parts[1]] ? parts[1] : 'home'};
@@ -980,7 +1145,7 @@ function render(full){
   document.body.classList.toggle('pg-mbu', pg === 'mbu');
   $('logoText').textContent = pg ? ((full.sub.filter(function(s){ return s.key === pg; })[0] || {}).label || '') : '';
   $('guideMain').hidden = !!pg; $('guideSub').hidden = !pg;
-  $('schedBtn').href = pre + 'schedule'; $('postsBtn').href = pre + 'posts'; $('linkBtn').href = pre + 'links';
+  $('schedBtn').href = pre + 'schedule'; $('postsBtn').href = pre + 'posts'; $('linkBtn').href = pre + 'links'; $('cupBtn').href = pre + 'cup';
   [].forEach.call(document.querySelectorAll('a.back'), function(a){ a.href = pg ? '#' + pg : '#'; });
   // 크루 홈페이지 주소 (페이지마다 다름. 없으면 숨김)
   var HOME = {'': 'https://officialmbcrew.com/', 'mbu': 'https://mbu.team/'}, hu = HOME[pg], ha = $('homeUrl');
@@ -1067,6 +1232,7 @@ function render(full){
   try{ renderPosts(d); }catch(e){ $('feed').textContent = '소식을 표시하지 못했어요'; } // 소식에 문제가 생겨도 멤버 카드는 그대로
   try{ renderVod(pg ? [] : (full.vod || [])); }catch(e){}
   try{ renderLinks(pg ? (full.links || []) : []); }catch(e){}
+  try{ renderCup(pg ? full.cup : null); }catch(e){}
 }
 
 // "11/3(월) 17:00 내용" 또는 "11월 3일 ..." 형태면 날짜를 따로 보여주고 오늘·지난 일정을 표시
@@ -1455,6 +1621,7 @@ function showCalImage(r){ // 그림을 먼저 보여주고, 위쪽 다운로드 
   if(IV_URL) URL.revokeObjectURL(IV_URL);
   IV_URL = URL.createObjectURL(r.blob);
   $('ivImg').src = IV_URL; $('ivDl').href = IV_URL; $('ivDl').download = r.name; $('ivTitle').textContent = r.label;
+  $('imgView').classList.toggle('wide', !!r.w); $('ivImg').style.width = r.w ? r.w + 'px' : ''; $('ivImg').alt = r.label || '';
   $('imgView').hidden = false; $('imgView').scrollTop = 0; document.body.style.overflow = 'hidden';
 }
 function hideCalImage(){ $('imgView').hidden = true; document.body.style.overflow = ''; }
@@ -1745,12 +1912,379 @@ function renderLinks(list){
     box.appendChild(a);
   });
 }
+// ── 대회 (마범대 화면의 '대회' 버튼, 대회 모음 Gist + 저장소 maps 폴더) ──
+var CUP_TAB = '일정', CUP_MAP = 0, CUP_SIG = '';
+var CUP_COLORS = [[/투표/, '#5f6b80'], [/와일드카드/, '#177a3c'], [/조지명/, '#6a1fa8'], [/A조/, '#0c1f6b'], [/B조/, '#b00d0d'], [/결승/, '#a8740f'], [/4강|준결승/, '#3a4050'], [/./, '#4a4f63']];
+function cupColor(t){ for(var i = 0; i < CUP_COLORS.length; i++) if(CUP_COLORS[i][0].test(t)) return CUP_COLORS[i][1]; }
+function cupDate(s){ var p = s.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
+function cupKey(d){ return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+function cupTime(t){ if(!t) return ''; var h = +t.slice(0, 2), mi = +t.slice(3); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (mi ? ' ' + mi + '분' : ''); }
+function cupToday(){ var n = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function cupDay(d){ return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'[d.getDay()] + ')'; }
+function renderCup(cup){
+  var ok = !!(cup && ((cup.events || []).length || (cup.teams || []).length || cup.book || (cup.secs || []).some(function(s){ return (s.lines || []).some(Boolean); })));
+  $('cupBtn').hidden = !ok;
+  if(!ok) return;
+  var sig = JSON.stringify(cup) + cupKey(cupToday());
+  if(sig === CUP_SIG) return; // 1분마다 새로 받아도 내용이 같으면 그대로 (열어 둔 맵·탭 유지)
+  CUP_SIG = sig;
+  $('cupTitle').textContent = cup.title || '대회';
+  var today = cupToday(), evs = (cup.events || []).map(function(e){ return {s: cupDate(e.s), e: cupDate(e.e), t: e.t, text: e.text, place: e.place}; });
+  // 다음 일정 한 줄
+  var nx = evs.filter(function(e){ return e.e >= today; })[0], nb = $('cupNext');
+  nb.hidden = !nx;
+  if(nx){
+    var on = nx.s <= today;
+    nb.innerHTML = ''; nb.appendChild(el('b', null, on ? '오늘' : '다음 일정'));
+    nb.appendChild(document.createTextNode((on ? '' : cupDay(nx.s) + ' ') + (nx.t ? cupTime(nx.t) + ' · ' : '') + nx.text + (nx.place ? ' · ' + nx.place : '')));
+  }
+  var tabs = [];
+  if(evs.length || (cup.notes || []).length) tabs.push('일정');
+  var hasRule = !!cup.book || (cup.secs || []).some(function(s){ return s.name === '룰' && (s.lines || []).some(Boolean); });
+  (cup.secs || []).forEach(function(s){
+    if(hasRule && (s.name === '투표' || s.name === '진행' || s.name === '주최')) return; // 투표·진행·주최는 룰 탭 안에 같이 보여줌
+    if((s.lines || []).some(Boolean) || (s.name === '출전 대학' && (cup.teams || []).length)) tabs.push(s.name);
+  });
+  if(cup.book && tabs.indexOf('룰') < 0) tabs.splice(Math.min(tabs.length, tabs.indexOf('맵') + 1 || tabs.length), 0, '룰');
+  if((cup.teams || []).length && tabs.indexOf('출전 대학') < 0) tabs.push('출전 대학');
+  if(tabs.indexOf(CUP_TAB) < 0) CUP_TAB = tabs[0];
+  var tb = $('cupTabs'); tb.innerHTML = '';
+  tb.hidden = tabs.length < 2;
+  tabs.forEach(function(n){
+    var b = el('button', n === CUP_TAB ? 'on' : null, n); b.type = 'button';
+    b.addEventListener('click', function(){ CUP_TAB = n; CUP_SIG = ''; renderCup(cup); });
+    tb.appendChild(b);
+  });
+  var body = $('cupBody'); body.innerHTML = '';
+  if(CUP_TAB === '일정') cupSchedule(body, evs, cup.notes || [], today);
+  else if(CUP_TAB === '맵' && (cup.maps || []).length) cupMaps(body, cup.maps);
+  else if(CUP_TAB === '룰'){ cupRules(body, cup.secs || []); if(cup.book) cupBook(body, cup.book); }
+  else if(CUP_TAB === '출전 대학' && (cup.teams || []).length) cupTeams(body, cup.teams, cup.secs || []);
+  else {
+    var sec = (cup.secs || []).filter(function(s){ return s.name === CUP_TAB; })[0] || {lines: []};
+    var ul = el('ul', 'cup-lines');
+    sec.lines.forEach(function(l){ ul.appendChild(el('li', l ? null : 'gap', l || '')); });
+    body.appendChild(ul);
+  }
+}
+function cupSchedule(body, evs, notes, today){
+  if(evs.length){
+    var by = {};
+    evs.forEach(function(e){ for(var d = new Date(e.s); d <= e.e; d.setDate(d.getDate() + 1)) (by[cupKey(d)] = by[cupKey(d)] || []).push(e); });
+    var a = new Date(Math.min.apply(null, evs.map(function(e){ return e.s; }))), b = new Date(Math.max.apply(null, evs.map(function(e){ return e.e; })));
+    a.setDate(a.getDate() - (a.getDay() + 6) % 7); b.setDate(b.getDate() + (7 - b.getDay()) % 7); // 월요일 ~ 일요일
+    body.appendChild(el('div', 'cup-swipe', '← 옆으로 밀어서 보세요 →'));
+    var wrap = el('div', 'cup-calw'), cal = el('div', 'cup-cal');
+    '월화수목금토일'.split('').forEach(function(w, i){ cal.appendChild(el('div', 'hd' + (i === 5 ? ' sat' : i === 6 ? ' sun' : ''), w)); });
+    for(var d = new Date(a); d <= b; d.setDate(d.getDate() + 1)){
+      var k = cupKey(d), w = d.getDay(), c = el('div', 'cc2' + (k === cupKey(today) ? ' today' : d < today ? ' past' : ''));
+      c.appendChild(el('div', 'd' + (w === 6 ? ' sat' : w === 0 ? ' sun' : ''), (d.getMonth() + 1) + '/' + d.getDate()));
+      (by[k] || []).forEach(function(e){
+        var v = el('div', 'ev' + (/결승/.test(e.text) ? ' final' : '')), t = el('div', 't', e.text);
+        t.style.background = cupColor(e.text); v.appendChild(t);
+        if(e.t) v.appendChild(el('div', 'tm' + (+e.t.slice(0, 2) >= 22 ? ' late' : ''), cupTime(e.t)));
+        if(e.place) v.appendChild(el('div', 'pl', e.place));
+        c.appendChild(v);
+      });
+      cal.appendChild(c);
+    }
+    wrap.appendChild(cal); body.appendChild(wrap);
+  }
+  if(notes.length){ var ul = el('ul', 'cup-notes'); notes.forEach(function(n){ ul.appendChild(el('li', null, n)); }); body.appendChild(ul); }
+  if(evs.length){
+    var L = el('div', 'cup-list');
+    evs.forEach(function(e){
+      var r = el('div', 'li2' + (e.e < today ? ' past' : ''));
+      r.appendChild(el('span', 'dd', cupDay(e.s) + (e.e > e.s ? '~' + (e.e.getMonth() + 1) + '/' + e.e.getDate() : '')));
+      var tg = el('span', 'tg'); tg.style.background = cupColor(e.text); r.appendChild(tg);
+      r.appendChild(el('span', null, (e.t ? cupTime(e.t) + ' · ' : '') + e.text + (e.place ? ' · ' + e.place : '')));
+      L.appendChild(r);
+    });
+    body.appendChild(L);
+  }
+}
+// 룰: 첫 묶음(빈 줄 전까지)은 큰 칸, 나머지는 번호 목록, 맨 아래 진행·주최
+function cupRules(body, secs){
+  function sec(n){ return ((secs.filter(function(s){ return s.name === n; })[0] || {}).lines || []); }
+  var vote = sec('투표').filter(Boolean);
+  if(vote.length){
+    var vb = el('div', 'cup-vote'); vb.appendChild(el('b', null, '투표'));
+    var vu = el('ul'); vote.forEach(function(l){ vu.appendChild(el('li', null, l)); }); vb.appendChild(vu);
+    body.appendChild(vb);
+  }
+  var lines = sec('룰'), cut = lines.indexOf(''), top = cut < 0 ? [] : lines.slice(0, cut), rest = (cut < 0 ? lines : lines.slice(cut + 1)).filter(Boolean);
+  if(top.length){
+    var g = el('div', 'cup-rtop');
+    top.forEach(function(l){ g.appendChild(el('div', null, l)); });
+    body.appendChild(g);
+  }
+  if(rest.length){
+    var ol = el('ol', 'cup-rlist');
+    rest.forEach(function(l){ ol.appendChild(el('li', null, l)); });
+    body.appendChild(ol);
+  }
+  [['진행', '진행'], ['주최', '주최']].forEach(function(p){
+    var ls = sec(p[0]).filter(Boolean);
+    if(!ls.length) return;
+    var box = el('div', 'cup-staff');
+    box.appendChild(el('b', null, p[1]));
+    ls.forEach(function(l){ box.appendChild(el('span', null, l)); });
+    body.appendChild(box);
+  });
+}
+// 규정집: 장마다 접었다 펴는 칸, 찾기 칸
+function cupBook(body, b){
+  var box = el('div', 'cup-book');
+  var hd = el('div', 'bh');
+  hd.appendChild(el('b', null, '📖 ' + (b.title || '대회 규정 안내')));
+  if(b.sub) hd.appendChild(el('small', null, b.sub));
+  box.appendChild(hd);
+  var tools = el('div', 'bt'), q = el('input'), all = el('button', null, '모두 펼치기');
+  q.type = 'search'; q.placeholder = '규정에서 찾기 (예: 부전패, 맵, 엔트리)'; all.type = 'button';
+  tools.appendChild(q); tools.appendChild(all); box.appendChild(tools);
+  var chs = [];
+  (b.chapters || []).forEach(function(ch){
+    var d = el('details'), sm = el('summary');
+    sm.appendChild(el('span', 'cn', ch.no)); sm.appendChild(el('span', 'ct', ch.title)); sm.appendChild(el('span', 'cc3', (ch.items || []).length ? String(ch.items.length) : ''));
+    d.appendChild(sm);
+    (ch.intro || []).forEach(function(l){ d.appendChild(el('p', 'in', l)); });
+    var rows = [];
+    (ch.items || []).forEach(function(it){
+      var r = el('div', 'it' + (it.no.split('-').length > 2 ? ' sub' : ''));
+      r.appendChild(el('span', 'no', it.no));
+      var tx = el('div', 'tx'); tx.appendChild(el('div', null, it.text));
+      (it.more || []).forEach(function(l){ tx.appendChild(el('div', /^단[,\s]/.test(l) ? 'dan' : 'mo', l)); });
+      r.appendChild(tx); d.appendChild(r);
+      rows.push({r: r, t: (it.no + ' ' + it.text + ' ' + (it.more || []).join(' ')).toLowerCase()});
+    });
+    box.appendChild(d); chs.push({d: d, rows: rows, t: (ch.title + ' ' + (ch.intro || []).join(' ')).toLowerCase()});
+  });
+  var none = el('div', 'cup-empty', '찾는 내용이 없어요'); none.hidden = true; box.appendChild(none);
+  (b.notes || []).forEach(function(n){ box.appendChild(el('p', 'bn', '◆ ' + n)); });
+  q.addEventListener('input', function(){
+    var w = q.value.trim().toLowerCase(), hit = 0;
+    chs.forEach(function(c){
+      var any = !w || c.t.indexOf(w) >= 0, chHit = any;
+      c.rows.forEach(function(x){ var ok = !w || any || x.t.indexOf(w) >= 0; x.r.hidden = !ok; if(ok && w) chHit = true; });
+      c.d.hidden = !!w && !chHit; c.d.open = !!w && chHit; if(chHit) hit++;
+    });
+    none.hidden = !w || !!hit;
+  });
+  all.addEventListener('click', function(){
+    var open = all.textContent === '모두 펼치기';
+    chs.forEach(function(c){ c.d.open = open; }); all.textContent = open ? '모두 접기' : '모두 펼치기';
+  });
+  body.appendChild(box);
+}
+// 출전 대학: 대학 카드(눌러서 명단) · 두 대학 골라 비교 · 전체보기(티어별로 모든 대학)
+var CUP_TIERS = ['God', 'King', 'Jack', 'Joker', 'Spade', '0티어', '1티어', '2티어', '3티어', '4티어', '5티어', '6티어', '7티어', '8티어', 'Baby', '티어 Check', ''];
+var CUP_RNAME = {T: '테란', Z: '저그', P: '프로토스', R: '랜덤'};
+var CUP_SEL = [], CUP_TV = 'list', CUP_OPEN = {};
+function cupTierIdx(t){ t = String(t || '').replace(/\s+/g, ''); for(var i = 0; i < CUP_TIERS.length; i++) if(CUP_TIERS[i].replace(/\s+/g, '').toLowerCase() === t.toLowerCase()) return i; return CUP_TIERS.length - 1; }
+function cupByTier(t){ var g = {}; (t.members || []).forEach(function(m){ var i = cupTierIdx(m.tier); (g[i] = g[i] || []).push(m); }); return g; }
+function cupTierName(i){ return CUP_TIERS[i] || '기타'; }
+function cupChip(m){
+  var c = el('span', 'pchip' + (m.race ? ' r' + m.race : ''));
+  if(m.race){ var r = el('i', null, m.race); r.title = CUP_RNAME[m.race] || ''; c.appendChild(r); }
+  c.appendChild(document.createTextNode(m.name)); return c;
+}
+function cupTeamName(t){
+  var f = document.createDocumentFragment();
+  f.appendChild(el('b', 'tn', t.name));
+  if(t.stars) f.appendChild(el('span', 'st', new Array(t.stars + 1).join('★')));
+  if(t.seed) f.appendChild(el('span', 'sd', t.seed));
+  return f;
+}
+function cupRaceCount(t){ var c = {T: 0, Z: 0, P: 0}; (t.members || []).forEach(function(m){ if(c[m.race] != null) c[m.race]++; }); return c; }
+function cupTeams(body, teams, secs){
+  var box = el('div', 'cup-tw'); body.appendChild(box);
+  CUP_SEL = CUP_SEL.filter(function(n){ return teams.some(function(t){ return t.name === n; }); });
+  function draw(){
+    box.innerHTML = '';
+    var bar = el('div', 'cup-tbar');
+    var bAll = el('button', 'tb', '🖼 전체보기'); bAll.type = 'button';
+    bAll.addEventListener('click', function(){ try{ cupRosterImage(teams); }catch(e){} });
+    var bCmp = el('button', 'tb cmp' + (CUP_TV === 'cmp' ? ' on' : ''), CUP_SEL.length === 2 ? '⚖ ' + CUP_SEL[0] + ' vs ' + CUP_SEL[1] + ' 비교' : '⚖ 두 대학 골라 비교 (' + CUP_SEL.length + '/2)');
+    bCmp.type = 'button'; bCmp.disabled = CUP_SEL.length !== 2;
+    bCmp.addEventListener('click', function(){ CUP_TV = CUP_TV === 'cmp' ? 'list' : 'cmp'; draw(); });
+    bar.appendChild(bAll); bar.appendChild(bCmp);
+    if(CUP_TV !== 'list'){ var bk = el('button', 'tb', '← 대학 목록'); bk.type = 'button'; bk.addEventListener('click', function(){ CUP_TV = 'list'; draw(); }); bar.appendChild(bk); }
+    box.appendChild(bar);
+    if(CUP_TV === 'cmp' && CUP_SEL.length === 2) drawCmp(); else { CUP_TV = 'list'; drawList(); }
+  }
+  function drawList(){
+    box.appendChild(el('p', 'cup-hint', '대학을 누르면 명단이 펼쳐져요. 왼쪽 네모를 두 개 고르면 비교할 수 있어요.'));
+    var g = el('div', 'cup-teams');
+    teams.forEach(function(t, i){
+      var c = el('div', 'cup-team' + (t.seed ? ' seed' : '') + (CUP_SEL.indexOf(t.name) >= 0 ? ' sel' : '') + (CUP_OPEN[t.name] ? ' open' : ''));
+      var h = el('div', 'hd2');
+      var ck = el('input'); ck.type = 'checkbox'; ck.checked = CUP_SEL.indexOf(t.name) >= 0; ck.setAttribute('aria-label', t.name + ' 비교에 넣기');
+      ck.addEventListener('click', function(e){ e.stopPropagation(); });
+      ck.addEventListener('change', function(){
+        var k = CUP_SEL.indexOf(t.name);
+        if(ck.checked && k < 0){ CUP_SEL.push(t.name); if(CUP_SEL.length > 2) CUP_SEL.shift(); }
+        if(!ck.checked && k >= 0) CUP_SEL.splice(k, 1);
+        draw();
+      });
+      h.appendChild(ck); h.appendChild(el('span', 'no', String(i + 1))); h.appendChild(cupTeamName(t));
+      var rc = cupRaceCount(t), sm = el('span', 'sum');
+      sm.textContent = (t.members || []).length ? t.members.length + '명' : '';
+      ['T', 'Z', 'P'].forEach(function(r){ if(rc[r]){ var x = el('span', 'rc r' + r, r + rc[r]); sm.appendChild(x); } });
+      h.appendChild(sm);
+      h.addEventListener('click', function(){ CUP_OPEN[t.name] = !CUP_OPEN[t.name]; draw(); });
+      c.appendChild(h);
+      if(CUP_OPEN[t.name]){
+        var gr = cupByTier(t), list = el('div', 'roster');
+        if(!(t.members || []).length) list.appendChild(el('i', 'empty', '선수 명단은 나오면 추가돼요'));
+        Object.keys(gr).map(Number).sort(function(a, b){ return a - b; }).forEach(function(k){
+          var row = el('div', 'tr2'); row.appendChild(el('span', 'tl', cupTierName(k)));
+          var cs = el('span', 'cs'); gr[k].forEach(function(m){ cs.appendChild(cupChip(m)); }); row.appendChild(cs);
+          list.appendChild(row);
+        });
+        c.appendChild(list);
+      }
+      g.appendChild(c);
+    });
+    box.appendChild(g);
+    var extra = ((secs.filter(function(s){ return s.name === '출전 대학'; })[0] || {}).lines || []).filter(Boolean);
+    if(extra.length){ var ul = el('ul', 'cup-notes'); extra.forEach(function(n){ ul.appendChild(el('li', null, n)); }); box.appendChild(ul); }
+  }
+  function drawCmp(){
+    var A = teams.filter(function(t){ return t.name === CUP_SEL[0]; })[0], B = teams.filter(function(t){ return t.name === CUP_SEL[1]; })[0];
+    var ga = cupByTier(A), gb = cupByTier(B), ks = {};
+    Object.keys(ga).concat(Object.keys(gb)).forEach(function(k){ ks[k] = 1; });
+    var t = el('table', 'cup-cmp'), hr = el('tr');
+    hr.appendChild(el('th', 'tl', '티어'));
+    [A, B].forEach(function(x){ var th = el('th'); th.appendChild(cupTeamName(x)); hr.appendChild(th); });
+    t.appendChild(hr);
+    var ra = cupRaceCount(A), rb = cupRaceCount(B), sr = el('tr', 'tot');
+    sr.appendChild(el('td', 'tl', '인원'));
+    [[A, ra], [B, rb]].forEach(function(p){ var td = el('td'); td.appendChild(el('b', null, (p[0].members || []).length + '명 ')); ['T', 'Z', 'P'].forEach(function(r){ if(p[1][r]) td.appendChild(el('span', 'rc r' + r, r + p[1][r])); }); sr.appendChild(td); });
+    t.appendChild(sr);
+    Object.keys(ks).map(Number).sort(function(a, b){ return a - b; }).forEach(function(k){
+      var tr = el('tr'); tr.appendChild(el('td', 'tl', cupTierName(k)));
+      [ga, gb].forEach(function(g){ var td = el('td'); if(g[k]) g[k].forEach(function(m){ td.appendChild(cupChip(m)); }); else td.appendChild(el('span', 'none', '—')); tr.appendChild(td); });
+      if(!ga[k] || !gb[k]) tr.className = 'gap';
+      t.appendChild(tr);
+    });
+    box.appendChild(t);
+    box.appendChild(el('p', 'cup-hint', '— 표시는 그 티어 선수가 없는 칸이에요.'));
+  }
+  draw();
+}
+// 전체보기: 가로 = 대학, 세로 = 티어 표를 그림으로 그려서 크게 보여줌 (다운로드 가능)
+function cupRosterImage(teams){
+  var FONT = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  var F = function(w, sz){ return w + ' ' + sz + 'px ' + FONT; };
+  var RC = {T: '#2f6fe0', Z: '#8a3fd6', P: '#c98a00', R: '#555'};
+  var groups = teams.map(cupByTier), used = {};
+  groups.forEach(function(g){ Object.keys(g).forEach(function(k){ used[k] = 1; }); });
+  var tiers = Object.keys(used).map(Number).sort(function(a, b){ return a - b; });
+  var M = 24, TW = 96, CW = 118, TOP = 86, HH = 70, SUM = 34, LH = 27, PADV = 9;
+  var W = M * 2 + TW + CW * teams.length;
+  var rows = tiers.map(function(k){ var n = 1; groups.forEach(function(g){ if(g[k] && g[k].length > n) n = g[k].length; }); return n * LH + PADV * 2; });
+  var H = TOP + HH + SUM + rows.reduce(function(a, b){ return a + b; }, 0) + M + 30;
+  var S = 2, cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  var c = cv.getContext('2d'); c.scale(S, S);
+  c.fillStyle = '#141e4f'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  var title = ($('cupTitle').textContent || '대회') + ' · 출전 대학 티어표';
+  c.font = F(900, 30); c.fillText(title, M, 44);
+  // 종족 안내
+  var lx = W - M; c.font = F(700, 15); c.textAlign = 'right';
+  [['P', '프로토스'], ['Z', '저그'], ['T', '테란']].forEach(function(p){
+    c.fillStyle = '#dfe4f5'; c.fillText(p[1], lx, 46); lx -= c.measureText(p[1]).width + 8;
+    c.fillStyle = RC[p[0]]; c.beginPath(); c.arc(lx - 9, 46, 10, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff'; c.font = F(800, 12); c.textAlign = 'center'; c.fillText(p[0], lx - 9, 46.5); c.font = F(700, 15); c.textAlign = 'right';
+    lx -= 30;
+  });
+  var x0 = M, y = TOP, tableW = TW + CW * teams.length;
+  // 머리줄: 대학
+  c.fillStyle = '#ededf1'; c.fillRect(x0, y, tableW, HH + SUM);
+  teams.forEach(function(t, i){
+    var x = x0 + TW + CW * i;
+    c.fillStyle = t.seed ? '#fff1cc' : '#e4e7f2'; c.fillRect(x, y, CW, HH);
+    c.fillStyle = '#141e4f'; c.textAlign = 'center';
+    var nm = t.name, sz = 17; c.font = F(900, sz);
+    while(c.measureText(nm).width > CW - 10 && sz > 11){ sz--; c.font = F(900, sz); }
+    c.fillText(nm, x + CW / 2, y + (t.stars || t.seed ? 26 : HH / 2));
+    var sub = (t.stars ? new Array(t.stars + 1).join('★') : '') + (t.seed ? (t.stars ? ' ' : '') + '시드' : '');
+    if(sub){ c.font = F(800, 13); c.fillStyle = t.stars ? '#d49b00' : '#8a5a00'; c.fillText(sub, x + CW / 2, y + 50); }
+    // 인원 줄
+    var rc = cupRaceCount(t), parts = [(t.members || []).length + '명'];
+    c.font = F(700, 12.5); c.fillStyle = '#333'; c.fillText(parts[0] + '  T' + rc.T + ' Z' + rc.Z + ' P' + rc.P, x + CW / 2, y + HH + SUM / 2);
+  });
+  c.fillStyle = '#141e4f'; c.textAlign = 'center'; c.font = F(900, 16); c.fillText('티어', x0 + TW / 2, y + HH / 2);
+  c.font = F(700, 12.5); c.fillStyle = '#555'; c.fillText('인원', x0 + TW / 2, y + HH + SUM / 2);
+  y += HH + SUM;
+  var yTop = TOP;
+  // 본문
+  tiers.forEach(function(k, ri){
+    var h = rows[ri];
+    c.fillStyle = ri % 2 ? '#f6f7fa' : '#ffffff'; c.fillRect(x0 + TW, y, CW * teams.length, h);
+    c.fillStyle = '#ededf1'; c.fillRect(x0, y, TW, h);
+    c.fillStyle = '#141e4f'; c.textAlign = 'center'; c.font = F(900, 16); c.fillText(cupTierName(k), x0 + TW / 2, y + h / 2);
+    teams.forEach(function(t, i){
+      var x = x0 + TW + CW * i, list = groups[i][k];
+      if(!list){ c.fillStyle = '#c4c6cc'; c.font = F(500, 15); c.textAlign = 'center'; c.fillText('—', x + CW / 2, y + h / 2); return; }
+      list.forEach(function(m, j){
+        var cy = y + PADV + LH * j + LH / 2;
+        var bx = x + 16;
+        if(m.race){ c.fillStyle = RC[m.race] || '#555'; c.beginPath(); c.arc(bx, cy, 9, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = F(800, 11); c.textAlign = 'center'; c.fillText(m.race, bx, cy + .5); }
+        c.fillStyle = '#111'; c.textAlign = 'left'; var sz2 = 15; c.font = F(700, sz2);
+        while(c.measureText(m.name).width > CW - 34 && sz2 > 10){ sz2--; c.font = F(700, sz2); }
+        c.fillText(m.name, x + 30, cy + .5);
+      });
+    });
+    y += h;
+    c.strokeStyle = '#9a9ca3'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + tableW, y); c.stroke();
+  });
+  // 세로선
+  c.strokeStyle = '#c9cbd1'; c.lineWidth = 1;
+  for(var i = 0; i <= teams.length; i++){ var xx = x0 + TW + CW * i + .5; c.beginPath(); c.moveTo(xx, yTop); c.lineTo(xx, y); c.stroke(); }
+  c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, yTop + HH + SUM); c.lineTo(x0 + tableW, yTop + HH + SUM); c.stroke();
+  c.strokeRect(x0 - 1.5, yTop - 1.5, tableW + 3, y - yTop + 3);
+  c.fillStyle = '#c9d3ff'; c.font = F(500, 13); c.textAlign = 'left'; c.fillText('★ 우승 횟수 · 시드 = 시드권 대학 · — = 그 티어 선수 없음', M, H - 22);
+  cv.toBlob(function(blob){ if(blob) showCalImage({blob: blob, name: '출전대학_티어표.png', label: '출전 대학 티어표', w: W}); }, 'image/png');
+}
+function cupMaps(body, maps){
+  if(CUP_MAP >= maps.length) CUP_MAP = 0;
+  var g = el('div', 'cup-maps'), box = el('div', 'cup-map');
+  maps.forEach(function(m, i){
+    var b = el('button', i === CUP_MAP ? 'on' : null); b.type = 'button';
+    if(m.img){ var im = el('img'); im.src = m.img; im.alt = ''; im.loading = 'lazy'; b.appendChild(im); }
+    b.appendChild(el('span', 'nm', m.name));
+    b.addEventListener('click', function(){ CUP_MAP = i; [].forEach.call(g.children, function(x, j){ x.classList.toggle('on', j === i); }); show(); });
+    g.appendChild(b);
+  });
+  function show(){
+    var m = maps[CUP_MAP]; box.innerHTML = '';
+    box.appendChild(el('h3', null, m.full || m.name));
+    if(m.img){ var im = el('img', 'big'); im.src = m.img; im.alt = m.name; im.addEventListener('click', function(){ try{ openLb(m.img); }catch(e){} }); box.appendChild(im); }
+    if((m.info || []).length){
+      var t = el('table');
+      m.info.forEach(function(kv){ var tr = el('tr'); tr.appendChild(el('th', null, kv[0])); tr.appendChild(el('td', null, kv[1])); t.appendChild(tr); });
+      box.appendChild(t);
+    }
+    if((m.detail || []).length){
+      var dt = el('details'); dt.appendChild(el('summary', null, '자세히 보기'));
+      m.detail.forEach(function(sec){
+        dt.appendChild(el('h4', null, sec[0]));
+        var ul = el('ul'); sec[1].forEach(function(l){ ul.appendChild(el('li', null, l)); }); dt.appendChild(ul);
+      });
+      box.appendChild(dt);
+    }
+    if(!(m.info || []).length && !(m.detail || []).length && !m.img) box.appendChild(el('div', 'cup-empty', '아직 맵 정보가 없어요'));
+  }
+  body.appendChild(g); body.appendChild(box); show();
+}
 function route(){
   var ph = parseHash();
   if(lastData && ph.pg !== CUR_PG) render(lastData); // 크루 전환
   var sch = ph.view === 'schedule', pst = ph.view === 'posts', cal = ph.view === 'cal';
   var crw = ph.view === 'crew' && !ph.pg; // 크루 다시보기는 엠비크루 페이지에만
   var lnk = ph.view === 'links' && !!ph.pg; // 링크는 마범대 페이지에만
+  var cupv = ph.view === 'cup' && !!ph.pg; // 대회도 마범대 페이지에만 (일정 잠금과 상관없이 항상 열림)
   var lk = !!(lastData && lastData.locked) && (sch || cal); // 잠긴 화면(일정·전체 일정) → 공식 홈페이지 안내. 소식은 항상 열림
   var lkCal = lk && cal; // 전체 일정: 위 안내 칸 없이 두 크루 로고 + 보라색 안내 + 두 크루 홈페이지 버튼
   $('lockWrap').hidden = !lk;
@@ -1762,12 +2296,12 @@ function route(){
     $('lockGo2').hidden = !cal;
     sch = cal = false;
   }
-  $('schedule').hidden = !sch; $('posts').hidden = !pst; $('cal').hidden = !cal; $('crew').hidden = !crw; $('links').hidden = !lnk; $('home').hidden = sch || pst || cal || crw || lnk || lk;
+  $('schedule').hidden = !sch; $('posts').hidden = !pst; $('cal').hidden = !cal; $('crew').hidden = !crw; $('links').hidden = !lnk; $('cup').hidden = !cupv; $('home').hidden = sch || pst || cal || crw || lnk || cupv || lk;
   document.body.classList.toggle('v-cal', cal || lkCal);
   if(cal && lastData) renderCal(lastData);
   if($('switch').children.length) markSwitch();
-  $('schedBtn').classList.toggle('cur', sch); $('postsBtn').classList.toggle('cur', pst); $('crewBtn').classList.toggle('cur', crw); $('linkBtn').classList.toggle('cur', lnk);
-  if(sch || pst || cal || crw || lnk || lk) window.scrollTo(0, 0);
+  $('schedBtn').classList.toggle('cur', sch); $('postsBtn').classList.toggle('cur', pst); $('crewBtn').classList.toggle('cur', crw); $('linkBtn').classList.toggle('cur', lnk); $('cupBtn').classList.toggle('cur', cupv);
+  if(sch || pst || cal || crw || lnk || cupv || lk) window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 route();

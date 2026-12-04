@@ -1233,11 +1233,254 @@ def read_gist(url):
 # 파일마다 맨 위 '#' 설명 줄은 무시. '메모' 줄 아래는 메모, 나머지(또는 '일정' 줄 아래)는 일정.
 # 파일 이름에 '2026-11'처럼 연·월이 있으면 그 파일 일정은 그 해로 봄 (오래된 보관 파일도 날짜가 안 틀어지게).
 # 못 읽으면 지난번에 읽어 둔 내용(data.json의 schedSrc)을 그대로 씀 → 일정이 갑자기 비지 않음.
-LINK_GIST_RE = re.compile(r"^\s*#?\s*(지난\s*일정|일정|다시\s*보기)\s*모음\s*[:：]\s*(https?://\S+)\s*$")
+LINK_GIST_RE = re.compile(r"^\s*#?\s*(지난\s*일정|일정|다시\s*보기|대회)\s*모음\s*[:：]\s*(https?://\S+)\s*$")
 
 
 LOCK_LINE_RE = re.compile(r"^\s*일정\s*잠금\s*[:：]\s*(\S+)")
 LOCK_OFF_WORDS = ("끄기", "끔", "꺼짐", "끄", "해제", "풀기", "풀림", "열기", "열림", "공개", "off", "없음", "아니오", "x", "0")
+
+
+CUP_SECS = ("일정", "투표", "맵", "룰", "진행", "주최", "출전 대학", "선수")
+CUP_SEC_RE = re.compile(r"^(일정|투표|맵|룰|규칙|진행|주최|출전\s*대학|선수|규정|규정집|룰북)\s*$")
+CUP_LINE_RE = re.compile(r"^(\d{1,2})\s*/\s*(\d{1,2})(?:\s*~\s*(\d{1,2})\s*/\s*(\d{1,2}))?\s+(?:(\d{1,2}):(\d{2})\s+)?(.+)$")
+CUP_PLAYER_RE = re.compile(r"^(God|King|Jack|Joker|Spade|Baby|\d\s*티어|티어\s*Check|갓|킹|잭|조커|스페이드|베이비)\s+(\S+)\s+(테란|저그|프로토스|토스|랜덤|terran|zerg|protoss|random|[TZPR])$", re.I)
+CUP_RACE = {"테란": "T", "terran": "T", "t": "T", "저그": "Z", "zerg": "Z", "z": "Z", "프로토스": "P", "토스": "P", "protoss": "P", "p": "P", "랜덤": "R", "random": "R", "r": "R"}
+MAP_DIR = os.path.join(ROOT, "maps")
+MAP_IMG_EXT = (".webp", ".png", ".jpg", ".jpeg", ".gif")
+
+
+def parse_cup(text, start=None):
+    """대회 모음 Gist 글 → {"title", "secs": [{"name", "lines"}], "events": [...], "notes": [...]}
+    일정 줄: '12/21~12/24 19:00 와일드카드전 8강 @장소' (해는 '2027년' 줄로)"""
+    title, cur, secs = "", start, ({start: []} if start else {})
+    today = kst_today()
+    year = today.year
+    events, notes = [], []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            if cur and cur != "일정" and secs[cur] and secs[cur][-1] != "":
+                secs[cur].append("")  # 맵 칸에서 맵끼리 나누는 빈 줄은 살려 둠
+            continue
+        m = re.match(r"^대회\s*[:：]\s*(.+)$", line)
+        if m and not title:
+            title = m.group(1).strip()
+            continue
+        m = CUP_SEC_RE.match(line)
+        if m:
+            cur = re.sub(r"\s+", " ", m.group(1)).replace("규칙", "룰")
+            cur = "규정" if cur in ("규정집", "룰북") else cur
+            secs.setdefault(cur, [])
+            continue
+        if not cur:
+            continue
+        if cur == "규정":  # 규정집은 줄 그대로 모아 두고 아래에서 장·조항으로 나눔
+            secs[cur].append(raw.rstrip())
+            continue
+        if cur == "일정":
+            y = re.match(r"^(20\d{2})\s*년$", line)
+            if y:
+                year = int(y.group(1))
+                continue
+            e = CUP_LINE_RE.match(line)
+            if not e:
+                notes.append(line.lstrip("※*· ").strip())
+                continue
+            try:
+                s = datetime(year, int(e.group(1)), int(e.group(2)))
+                end = datetime(year, int(e.group(3)), int(e.group(4))) if e.group(3) else s
+                if end < s:
+                    end = datetime(year + 1, int(e.group(3)), int(e.group(4)))
+            except ValueError:
+                notes.append(line)
+                continue
+            txt, place = e.group(7).strip(), ""
+            if "@" in txt:
+                txt, place = [x.strip() for x in txt.split("@", 1)]
+            events.append({"s": s.strftime("%Y-%m-%d"), "e": end.strftime("%Y-%m-%d"),
+                           "t": ("%02d:%s" % (int(e.group(5)), e.group(6))) if e.group(5) else "",
+                           "text": txt, "place": place})
+            continue
+        secs[cur].append(line)
+    teams = []
+    if "출전 대학" in secs:  # '1. 뉴캣슬 (시드권)' / 'JSA ★★' / 선수 줄 'God 김성대 저그' → 대학 칸
+        rest = []
+        for l in secs["출전 대학"]:
+            if not l:
+                continue
+            h = re.match(r"^\d{1,2}\s*[.)]\s*(.+)$", l)
+            if h:
+                name = h.group(1)
+                seed = re.search(r"\(\s*(시드[^)]*)\)", name)
+                name = re.sub(r"\(\s*시드[^)]*\)", "", name)
+                stars = name.count("★") + name.count("⭐")
+                name = re.sub(r"[★⭐☆]", "", name).strip()
+                teams.append({"name": name, "seed": seed.group(1).strip() if seed else "", "stars": stars, "members": []})
+                continue
+            if not teams:
+                rest.append(l)
+                continue
+            mm = re.match(r"^(?:멤버|선수)\s*(?:[:：]\s*(.*))?$", l)
+            if mm:
+                l = (mm.group(1) or "").strip()
+                if not l:
+                    continue
+            p = CUP_PLAYER_RE.match(l)
+            if p:
+                teams[-1]["members"].append({"tier": re.sub(r"\s+", " ", p.group(1)), "name": p.group(2),
+                                             "race": CUP_RACE.get(p.group(3).lower(), "")})
+            else:  # 이름만 적은 줄 (쉼표로 여러 명)
+                teams[-1]["members"] += [{"tier": "", "name": x.strip(), "race": ""} for x in re.split(r"[,/、·]", l) if x.strip()]
+        secs["출전 대학"] = rest
+    book = parse_rulebook(secs.pop("규정", []))
+    order = [n for n in CUP_SECS if n in secs] + [n for n in secs if n not in CUP_SECS]
+    out = [{"name": n, "lines": [l for l in secs[n]][:200]} for n in order if n != "일정"]
+    for o in out:
+        while o["lines"] and o["lines"][-1] == "":
+            o["lines"].pop()
+    return {"title": title, "events": events, "notes": notes, "secs": out, "teams": teams, "book": book}
+
+
+def parse_rulebook(lines):
+    """규정집 글 → {"title", "sub", "chapters": [{"no", "title", "intro", "items": [{"no", "text", "more"}]}], "notes"}
+    장: '1. 대회 방식 및 일정' / 조항: '1-1. ...', '7-5-1. ...', '2-4.1명...', '11-6 ...' / 그 밖의 줄은 앞 조항에 붙음
+    PDF에서 옮기며 문장 중간에 끊긴 줄은 앞 줄에 이어 붙임. '◆'·'※' 줄은 맨 아래 안내"""
+    lines = [l.strip() for l in lines]
+    if not any(lines):
+        return None
+    head, chapters, notes = [], [], []
+    item = None
+    ended = re.compile(r"[.!?)\]다요음함됨임」』\"']$")
+    for l in lines:
+        if not l:
+            continue
+        if l[0] in "◆※■●":
+            notes.append(l.lstrip("◆※■● ").strip())
+            continue
+        m = re.match(r"^(\d{1,2}(?:-\d{1,2})+)\s*\.?\s*(.*)$", l)
+        if m and chapters:
+            item = {"no": m.group(1), "text": m.group(2).strip(), "more": []}
+            chapters[-1]["items"].append(item)
+            continue
+        m = re.match(r"^(\d{1,2})\s*[.)]\s+(\S.*)$", l)
+        if m:
+            chapters.append({"no": m.group(1), "title": m.group(2).strip(), "intro": [], "items": []})
+            item = None
+            continue
+        if item is not None:
+            last = item["more"][-1] if item["more"] else item["text"]
+            if last and not ended.search(last) and not l.startswith("단"):
+                if item["more"]:
+                    item["more"][-1] += " " + l
+                else:
+                    item["text"] += " " + l
+            else:
+                item["more"].append(l)
+        elif chapters:
+            chapters[-1]["intro"].append(l)
+        else:
+            head.append(l)
+    return {"title": head[0] if head else "", "sub": " ".join(head[1:3]), "chapters": chapters[:60], "notes": notes}
+
+
+def read_map_info(name):
+    """저장소 maps 폴더에서 '맵이름(영문) 버전.txt'를 찾아 표로 쓸 칸과 긴 설명 칸으로 나눔. 없으면 None"""
+    if not os.path.isdir(MAP_DIR):
+        return None
+    img, txt = "", None
+    for fn in sorted(os.listdir(MAP_DIR)):
+        stem = os.path.splitext(fn)[0] if fn.lower().endswith(MAP_IMG_EXT + (".txt",)) else fn
+        head = re.split(r"[(\s]", stem, 1)[0]
+        if head != name.split("(")[0].strip():
+            continue
+        if fn.lower().endswith(MAP_IMG_EXT):
+            img = img or fn
+        elif txt is None:
+            txt = fn
+    info, detail, full = [], [], ""
+    if txt:
+        with open(os.path.join(MAP_DIR, txt), encoding="utf-8-sig", errors="replace") as f:
+            lines = f.read().splitlines()
+        cur = None
+        for raw in lines:
+            line = raw.strip()
+            if not line:
+                continue
+            if not full and not line.startswith("▶"):
+                full = line
+                continue
+            m = re.match(r"^▶\s*([^:：]+?)\s*(?:[:：]\s*(.*))?$", line)
+            if m:
+                k, v = m.group(1).strip(), (m.group(2) or "").strip()
+                if re.search(r"(수정|변경)", k):  # 버전별 수정사항은 너무 길어서 뺌
+                    cur = None
+                    continue
+                k = {"맵스타일": "타입", "러시거리(본진 입구↔ 입구 일꾼 이동시간)": "러시거리"}.get(k, k)
+                if k.startswith("러시거리"):
+                    k = "러시거리"
+                if v:
+                    info.append([k, v])
+                cur = [k, []]
+                detail.append(cur)
+                continue
+            if line.startswith("<") and line.endswith(">"):
+                cur = None
+                continue
+            if cur is not None:
+                cur[1].append(line.lstrip("-").strip() if line.startswith("-") else line)
+        detail = [d for d in detail if d[1]]
+        order = ["타입", "사이즈", "인원수", "타일셋", "러시거리", "제작자", "상대전적"]
+        info.sort(key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order))
+    if not img and not txt:
+        return None
+    return {"name": name, "full": full or name, "img": ("maps/" + img) if img else "", "info": info, "detail": detail}
+
+
+def copy_map_images(site):
+    """maps 폴더 그림을 사이트(site/maps)로 복사"""
+    if not os.path.isdir(MAP_DIR):
+        return 0
+    import shutil
+    n = 0
+    os.makedirs(os.path.join(site, "maps"), exist_ok=True)
+    for fn in os.listdir(MAP_DIR):
+        if fn.lower().endswith(MAP_IMG_EXT):
+            shutil.copyfile(os.path.join(MAP_DIR, fn), os.path.join(site, "maps", fn))
+            n += 1
+    return n
+
+
+def build_cup(files):
+    """대회 모음 Gist 파일들 → 화면용 대회 정보 (맵 칸의 이름마다 maps 폴더 정보 붙임)"""
+    cup = {"title": "", "events": [], "notes": [], "secs": [], "teams": [], "book": None}
+    for fname, body in files:  # 파일 이름으로 첫 칸을 정함: '0_일정' → 일정, '2_대학 및 선수' → 출전 대학
+        nm = re.sub(r"\.(txt|md)$", "", re.sub(r"^\d+\s*[_.\-\s]\s*", "", fname))
+        start = ("일정" if "일정" in nm else "출전 대학" if ("대학" in nm or "선수" in nm)
+                 else "규정" if re.search(r"규정|룰북", nm) else None)
+        one = parse_cup(body, start)
+        cup["title"] = cup["title"] or one["title"]
+        cup["events"] += one["events"]; cup["notes"] += one["notes"]; cup["teams"] += one["teams"]
+        cup["book"] = cup["book"] or one["book"]
+        for sec in one["secs"]:
+            have = [x for x in cup["secs"] if x["name"] == sec["name"]]
+            if have:
+                have[0]["lines"] += ([""] if have[0]["lines"] else []) + sec["lines"]
+            else:
+                cup["secs"].append(sec)
+    cup["events"].sort(key=lambda e: (e["s"], e["t"]))
+    rank = {n: i for i, n in enumerate(CUP_SECS)}
+    cup["secs"].sort(key=lambda x: rank.get(x["name"], len(CUP_SECS)))
+    for sec in cup["secs"]:
+        if sec["name"] == "맵":
+            maps = []
+            for l in sec["lines"]:
+                if l and ":" not in l and "：" not in l:
+                    maps.append(read_map_info(l) or {"name": l, "full": l, "img": "", "info": [], "detail": []})
+            cup["maps"] = maps
+    return cup if (cup["events"] or cup["teams"] or cup["book"] or any(any(x["lines"]) for x in cup["secs"])) else None
+
+
+CUP_BTN_RE = re.compile(r"^\s*대회\s*버튼\s*[:：]\s*(\S+)")  # '대회 버튼: 끄기' → 마범대 화면 대회 버튼 숨김
 
 
 def take_link_gists(text):
@@ -1245,13 +1488,17 @@ def take_link_gists(text):
     반환: (나머지 목록, {"sched": 주소, "past": 주소, "vod": 주소})"""
     keep, urls = [], {}
     for raw in text.splitlines():
+        cb = CUP_BTN_RE.match(raw)
+        if cb:  # '대회 버튼: 끄기' / '켜기'
+            urls["cupbtn"] = "off" if cb.group(1).strip().lower() in ("끄기", "끔", "꺼짐", "끄", "off", "숨김", "숨기기", "끝", "종료", "없음", "x", "0") else "on"
+            continue
         lk = LOCK_LINE_RE.match(raw)
         if lk:  # '일정 잠금: 끄기' → 일정도 누구나 보게
             urls["lock"] = "off" if lk.group(1).strip().lower() in LOCK_OFF_WORDS else "on"
             continue
         m = LINK_GIST_RE.match(raw)
         if m:
-            kind = "past" if m.group(1).startswith("지난") else ("sched" if m.group(1) == "일정" else "vod")
+            kind = "past" if m.group(1).startswith("지난") else {"일정": "sched", "대회": "cup"}.get(m.group(1), "vod")
             urls.setdefault(kind, m.group(2))
             continue
         keep.append(raw)
@@ -1588,6 +1835,19 @@ def main():
         links = []
     if vod_fail and not links and isinstance(prev_data.get("links"), list):
         links = prev_data["links"]  # 못 읽었으면 지난번 링크 그대로
+    # 대회 모음 Gist: 마범대 화면 '대회' 버튼 (못 읽으면 지난번 내용 그대로)
+    cup = None
+    if link_urls.get("cupbtn") == "off":
+        print("대회 버튼: 끔 (목록의 '대회 버튼: 끄기')")
+    elif link_urls.get("cup"):
+        cfiles = read_gist_files(link_urls["cup"], "대회 모음")
+        try:
+            cup = build_cup(cfiles) if cfiles is not None else prev_data.get("cup")
+            if cfiles is not None:
+                print("대회 모음: 파일 %d개, 일정 %d개" % (len(cfiles), len((cup or {}).get("events") or [])))
+        except Exception as e:
+            print("대회 칸 처리 중 오류(라이브 확인에는 영향 없음):", type(e).__name__)
+            cup = prev_data.get("cup")
     # 일정 모음 Gist: 목록 맨 앞에 일정·메모 칸으로 붙여서 원래 방식 그대로 처리 (페이지 표시 [엠]/[마]/[공]도 그대로)
     # 지난 일정 모음 Gist: 일정 모음과 똑같이 읽어서 합침 (못 읽으면 지난번 내용 그대로)
     sched_url, past_url = link_urls.get("sched", ""), link_urls.get("past", "")
@@ -1673,6 +1933,7 @@ def main():
         "postsUpdated": posts_updated,
         "pics": pics,  # 멤버 사진: {직함 뺀 이름: {name, url, imgs(최대 30장), at}}
         "vod": vod,
+        "cup": cup,  # 마범대 화면 '대회' 버튼 (대회 모음 Gist + 저장소 maps 폴더)
         "links": links,  # 마범대 화면 '링크' 버튼: 적은 순서 그대로  # 크루 다시보기: 목록에 적은 순서 그대로 (화면에서 최신 시즌·회차가 앞으로)
         "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "schedSrc": sched_src,
@@ -1683,6 +1944,12 @@ def main():
     }
     site = os.path.join(ROOT, "site")
     os.makedirs(site, exist_ok=True)
+    try:
+        nimg = copy_map_images(site)
+        if nimg:
+            print("맵 그림 %d개 사이트에 복사" % nimg)
+    except Exception as e:
+        print("맵 그림 복사 오류:", type(e).__name__)
     with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
         page = f.read()
     import hashlib
