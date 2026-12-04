@@ -52,5 +52,3 @@ Jungle World
 Space Platform
 러시거리
 본진 입구간 : 가로 31초, 세로 32초, 대각 39초
-
-7 : 9
