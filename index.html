@@ -1977,10 +1977,10 @@ function cupSchedule(body, evs, notes, today){
     var by = {};
     evs.forEach(function(e){ for(var d = new Date(e.s); d <= e.e; d.setDate(d.getDate() + 1)) (by[cupKey(d)] = by[cupKey(d)] || []).push(e); });
     var a = new Date(Math.min.apply(null, evs.map(function(e){ return e.s; }))), b = new Date(Math.max.apply(null, evs.map(function(e){ return e.e; })));
-    a.setDate(a.getDate() - (a.getDay() + 6) % 7); b.setDate(b.getDate() + (7 - b.getDay()) % 7); // 월요일 ~ 일요일
+    a.setDate(a.getDate() - a.getDay()); b.setDate(b.getDate() + 6 - b.getDay()); // 일요일 ~ 토요일
     body.appendChild(el('div', 'cup-swipe', '← 옆으로 밀어서 보세요 →'));
     var wrap = el('div', 'cup-calw'), cal = el('div', 'cup-cal');
-    '월화수목금토일'.split('').forEach(function(w, i){ cal.appendChild(el('div', 'hd' + (i === 5 ? ' sat' : i === 6 ? ' sun' : ''), w)); });
+    '일월화수목금토'.split('').forEach(function(w, i){ cal.appendChild(el('div', 'hd' + (i === 6 ? ' sat' : i === 0 ? ' sun' : ''), w)); });
     for(var d = new Date(a); d <= b; d.setDate(d.getDate() + 1)){
       var k = cupKey(d), w = d.getDay(), c = el('div', 'cc2' + (k === cupKey(today) ? ' today' : d < today ? ' past' : ''));
       c.appendChild(el('div', 'd' + (w === 6 ? ' sat' : w === 0 ? ' sun' : ''), (d.getMonth() + 1) + '/' + d.getDate()));
