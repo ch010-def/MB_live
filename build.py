@@ -1258,6 +1258,10 @@ def parse_cup(text, start=None):
     events, notes = [], []
     for raw in text.splitlines():
         line = raw.strip()
+        if re.match(r"^\|?\s*:?-{3,}", line):  # 마크다운 표 구분선 '| --- |'
+            continue
+        line = re.sub(r"^#+\s*", "", line)  # '## 맵' 같은 제목 표시
+        line = line.strip("|").strip().strip("*").strip()  # '| 투표 |', '**맵**'
         if not line:
             if cur and cur != "일정" and secs[cur] and secs[cur][-1] != "":
                 secs[cur].append("")  # 맵 칸에서 맵끼리 나누는 빈 줄은 살려 둠
@@ -1470,6 +1474,21 @@ def build_cup(files):
     cup["events"].sort(key=lambda e: (e["s"], e["t"]))
     rank = {n: i for i, n in enumerate(CUP_SECS)}
     cup["secs"].sort(key=lambda x: rank.get(x["name"], len(CUP_SECS)))
+    if not any(x["name"] == "맵" and any(x["lines"]) for x in cup["secs"]):
+        # 맵 칸이 없으면: 규정의 '맵' 장에 적힌 맵 → 그것도 없으면 저장소 maps 폴더의 그림 전부
+        names = []
+        for ch in ((cup.get("book") or {}).get("chapters") or []):
+            if "맵" in ch["title"]:
+                for it in ch["items"]:
+                    for l in [it["text"]] + it["more"]:
+                        names += [x.strip() for x in re.split(r"[,/、·]", l) if x.strip() and len(x.strip()) <= 12]
+        names = [n for n in names if read_map_info(n)]
+        if not names and os.path.isdir(MAP_DIR):
+            names = sorted({os.path.splitext(f)[0] for f in os.listdir(MAP_DIR) if f.lower().endswith(MAP_IMG_EXT)})
+        if names:
+            cup["secs"] = [x for x in cup["secs"] if x["name"] != "맵"] + [{"name": "맵", "lines": list(dict.fromkeys(names))}]
+            rank = {n: i for i, n in enumerate(CUP_SECS)}
+            cup["secs"].sort(key=lambda x: rank.get(x["name"], len(CUP_SECS)))
     for sec in cup["secs"]:
         if sec["name"] == "맵":
             maps = []
