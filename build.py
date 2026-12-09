@@ -1246,7 +1246,7 @@ CUP_LINE_RE = re.compile(r"^(\d{1,2})\s*/\s*(\d{1,2})(?:\s*~\s*(\d{1,2})\s*/\s*(
 CUP_PLAYER_RE = re.compile(r"^(God|King|Jack|Joker|Spade|Baby|\d\s*티어|티어\s*Check|갓|킹|잭|조커|스페이드|베이비)\s+(\S+)\s+(테란|저그|프로토스|토스|랜덤|terran|zerg|protoss|random|[TZPR])$", re.I)
 CUP_RACE = {"테란": "T", "terran": "T", "t": "T", "저그": "Z", "zerg": "Z", "z": "Z", "프로토스": "P", "토스": "P", "protoss": "P", "p": "P", "랜덤": "R", "random": "R", "r": "R"}
 MAP_DIR = os.path.join(ROOT, "maps")
-MAP_IMG_EXT = (".webp", ".png", ".jpg", ".jpeg", ".gif")
+MAP_IMG_EXT = (".webp", ".png", ".jpg", ".jpeg", ".gif", ".jfif")
 
 
 def parse_cup(text, start=None):
@@ -1437,7 +1437,25 @@ def read_map_info(name):
         info.sort(key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order))
     if not img and not txt:
         return None
+    if img.lower().endswith(".jfif"):  # .jfif는 사이트에 .jpg로 복사됨 (아래 copy_map_images)
+        img = img[:-5] + ".jpg"
     return {"name": name, "full": full or name, "img": ("maps/" + img) if img else "", "info": info, "detail": detail}
+
+
+def map_list_file():
+    """저장소 maps/map.txt의 '맵 이름 : 녹아웃(KnockOut)' 줄 → ['녹아웃', ...] (없으면 빈 목록)"""
+    p = os.path.join(MAP_DIR, "map.txt")
+    if not os.path.isfile(p):
+        return []
+    names = []
+    with open(p, encoding="utf-8-sig", errors="replace") as f:
+        for raw in f:
+            m = re.match(r"^\s*[▶*\-·]?\s*맵\s*이름\s*[:：]\s*(.+?)\s*$", raw)
+            if m:
+                n = re.split(r"[(\s]", m.group(1).strip(), 1)[0].strip()
+                if n and n not in names:
+                    names.append(n)
+    return names
 
 
 def copy_map_images(site):
@@ -1449,7 +1467,8 @@ def copy_map_images(site):
     os.makedirs(os.path.join(site, "maps"), exist_ok=True)
     for fn in os.listdir(MAP_DIR):
         if fn.lower().endswith(MAP_IMG_EXT):
-            shutil.copyfile(os.path.join(MAP_DIR, fn), os.path.join(site, "maps", fn))
+            out = fn[:-5] + ".jpg" if fn.lower().endswith(".jfif") else fn  # .jfif는 브라우저가 못 여는 경우가 있어 .jpg로
+            shutil.copyfile(os.path.join(MAP_DIR, fn), os.path.join(site, "maps", out))
             n += 1
     return n
 
@@ -1474,6 +1493,11 @@ def build_cup(files):
     cup["events"].sort(key=lambda e: (e["s"], e["t"]))
     rank = {n: i for i, n in enumerate(CUP_SECS)}
     cup["secs"].sort(key=lambda x: rank.get(x["name"], len(CUP_SECS)))
+    listed = map_list_file()  # maps/map.txt에 적힌 맵이 있으면 그게 우선 (gist 맵 칸보다 먼저)
+    if listed:
+        cup["secs"] = [x for x in cup["secs"] if x["name"] != "맵"] + [{"name": "맵", "lines": listed}]
+        rank = {n: i for i, n in enumerate(CUP_SECS)}
+        cup["secs"].sort(key=lambda x: rank.get(x["name"], len(CUP_SECS)))
     if not any(x["name"] == "맵" and any(x["lines"]) for x in cup["secs"]):
         # 맵 칸이 없으면: 규정의 '맵' 장에 적힌 맵 → 그것도 없으면 저장소 maps 폴더의 그림 전부
         names = []
