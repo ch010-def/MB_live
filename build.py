@@ -1257,7 +1257,7 @@ MAP_IMG_EXT = (".webp", ".png", ".jpg", ".jpeg", ".gif", ".jfif")
 def parse_cup(text, start=None):
     """대회 모음 Gist 글 → {"title", "secs": [{"name", "lines"}], "events": [...], "notes": [...]}
     일정 줄: '12/21~12/24 19:00 와일드카드전 8강 @장소' (해는 '2027년' 줄로)"""
-    title, cur, secs = "", start, ({start: []} if start else {})
+    title, cur, secs, marks = "", start, ({start: []} if start else {}), []
     today = kst_today()
     year = today.year
     events, notes = [], []
@@ -1270,6 +1270,10 @@ def parse_cup(text, start=None):
         if not line:
             if cur and cur != "일정" and secs[cur] and secs[cur][-1] != "":
                 secs[cur].append("")  # 맵 칸에서 맵끼리 나누는 빈 줄은 살려 둠
+            continue
+        m = re.match(r"^(?:같이\s*표시|색\s*표시)\s*[:：]\s*(.+)$", line)
+        if m:  # '같이 표시: 중만컵, 또아컵' → 전체 일정에서 이 이름이 들어간 줄도 대회 색으로
+            marks += [x.strip() for x in re.split(r"[,/、·]", m.group(1)) if x.strip()]
             continue
         m = re.match(r"^대회\s*[:：]\s*(.+)$", line)
         if m and not title:
@@ -1347,7 +1351,7 @@ def parse_cup(text, start=None):
     for o in out:
         while o["lines"] and o["lines"][-1] == "":
             o["lines"].pop()
-    return {"title": title, "events": events, "notes": notes, "secs": out, "teams": teams, "book": book}
+    return {"title": title, "events": events, "notes": notes, "secs": out, "teams": teams, "book": book, "marks": marks}
 
 
 def parse_rulebook(lines):
@@ -1480,7 +1484,7 @@ def copy_map_images(site):
 
 def build_cup(files):
     """대회 모음 Gist 파일들 → 화면용 대회 정보 (맵 칸의 이름마다 maps 폴더 정보 붙임)"""
-    cup = {"title": "", "events": [], "notes": [], "secs": [], "teams": [], "book": None}
+    cup = {"title": "", "events": [], "notes": [], "secs": [], "teams": [], "book": None, "marks": []}
     for fname, body in files:  # 파일 이름으로 첫 칸을 정함: '0_일정' → 일정, '2_대학 및 선수' → 출전 대학
         nm = re.sub(r"\.(txt|md)$", "", re.sub(r"^\d+\s*[_.\-\s]\s*", "", fname))
         start = ("일정" if "일정" in nm else "출전 대학" if ("대학" in nm or "선수" in nm)
@@ -1489,6 +1493,7 @@ def build_cup(files):
         cup["title"] = cup["title"] or one["title"]
         cup["events"] += one["events"]; cup["notes"] += one["notes"]; cup["teams"] += one["teams"]
         cup["book"] = cup["book"] or one["book"]
+        cup["marks"] += [x for x in one["marks"] if x not in cup["marks"]]
         for sec in one["secs"]:
             have = [x for x in cup["secs"] if x["name"] == sec["name"]]
             if have:
