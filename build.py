@@ -1218,7 +1218,12 @@ def read_gist(url):
         return ""
     files = read_gist_files(url, "목록")  # 파일을 나눠 써도 돼요: 이름순으로 이어 붙여 읽음 (0_엠비크루 → 1_마범대 …)
     if files:
-        return "\n\n".join(body for _, body in files)
+        # 파일 이름에 '퇴사'·'메모'·'보관'이 들어간 파일은 읽지 않음 (화면에 안 나오는 메모용, 예: 99_크루 퇴사 멤버)
+        keep = [(n, b) for n, b in files if not re.search(r"퇴사|메모|보관", n)]
+        if len(keep) < len(files):
+            print("목록: 메모용 파일 %d개는 건너뜀" % (len(files) - len(keep)))
+        if keep:
+            return "\n\n".join(body for _, body in keep)
     raw = "https://gist.githubusercontent.com/%s/%s/raw?t=%d" % (m.group(1), m.group(2), datetime.now().timestamp())
     try:
         with urllib.request.urlopen(raw, timeout=20) as r:
