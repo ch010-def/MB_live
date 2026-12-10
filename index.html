@@ -1410,7 +1410,13 @@ function renderCal(full){
     var mStart = new Date(CAL.y, CAL.m, 1), before = new Date(CAL.y, CAL.m + 1, 0) < START;
     var from = (mStart < START && !before) ? START.getDate() : 1;
     if(before) nd = 0;
-    for(var dd = from; dd <= nd; dd++){
+    // 아직 안 온 날(내일부터)은 계획이라 세지 않음: 오늘까지만 셈 (한국 시간 기준)
+    var kn = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000), upto = nd;
+    var kToday = new Date(kn.getFullYear(), kn.getMonth(), kn.getDate());
+    if(mStart > kToday) upto = 0;
+    else if(CAL.y === kToday.getFullYear() && CAL.m === kToday.getMonth()) upto = Math.min(nd, kToday.getDate());
+    var future = !before && upto < nd;
+    for(var dd = from; dd <= upto; dd++){
       var dayNames = {};
       dayEv(dd).forEach(function(e){
         if(/^🎀\S+ 생일\s*$/.test(e.text)) return; // '🎀이름 생일' 줄은 방송이 아님
@@ -1423,11 +1429,11 @@ function renderCal(full){
       });
       for(var nm in dayNames){ if(!cnt[nm]){ cnt[nm] = 0; order.push(nm); } cnt[nm]++; }
     }
-    var hh = el('h5', null, (CAL.m + 1) + '월 방송 체크' + (from > 1 ? ' (' + (CAL.m + 1) + '/' + from + '부터)' : ''));
+    var hh = el('h5', null, (CAL.m + 1) + '월 방송 체크' + (from > 1 ? ' (' + (CAL.m + 1) + '/' + from + '부터)' : '') + (future && upto ? ' (' + (CAL.m + 1) + '/' + upto + '까지)' : ''));
     hh.appendChild(el('small', null, '일정에 이름이 나온 날, 하루 1번씩'));
     sb.appendChild(hh);
     if(before) sb.appendChild(el('p', 'none', '방송 체크는 2026년 11월 7일부터 기록했어요. 이 달은 기록이 없어요.'));
-    else if(!order.length) sb.appendChild(el('p', 'none', '이 달에 적힌 방송이 없어요.'));
+    else if(!order.length) sb.appendChild(el('p', 'none', upto ? '이 달에 적힌 방송이 없어요.' : '아직 지나간 날이 없어서 셀 방송이 없어요.'));
     else {
       var sl = el('div', 'sl');
       var known = {}; for(var a in who) known[who[a]] = 1;
