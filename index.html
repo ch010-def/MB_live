@@ -1517,7 +1517,8 @@ function calImage(full, Y, Mo, f){
   var C = {navy:'#141e4f', cell:'#ededf1', out:'#e2e3e8', vline:'#d2d2d5', wline:'#7f7f7f', black:'#000000',
     sun:'#c00000', sat:'#0000ff', num:'#111111', g0:'#843c0c', g1:'#002060', ga:'#0f6e56', body:'#1a1a1a',
     crewBg:'#e6d5cc', crewLine:'#b9a79d', crewTx:'#2b211c', endTx:'#c0244f'};
-  var W = 1170, M = 18, HEAD = 108, DOW = 48, PAD = 10, NUM = 34, LH = 26, FS = 18, GAP = 14;
+  // 원래 PPT 달력 그림과 같은 너비(1165)·글자 크기: 제목 22, 시간·내용 21, 줄 간격 32
+  var W = 1165, M = 18, HEAD = 108, DOW = 48, PAD = 10, NUM = 40, LH = 32, FS = 22, GAP = 18;
   var F = function(w, sz){ return w + ' ' + sz + 'px ' + FONT; };
   var isCrew = function(x){ return /^MBCREW|^엠비크루/.test(x); };
   var isBday = function(x){ return /^🎀\S+(\s+\S+)?\s*생일\s*★?$/.test(x) || /생일\s*★\s*$/.test(x); };
@@ -1538,7 +1539,13 @@ function calImage(full, Y, Mo, f){
       if(line.trim()){ out.push(line.replace(/\s+$/, '')); line = ''; }
       if(!word.trim()) return;
       if(fits(word)){ line = word; return; }
-      Array.from(word).forEach(function(ch){ if(!fits(line + ch) && line){ out.push(line); line = ch; } else line += ch; });
+      // 'VS'·'🆚'·'x'·':' 앞뒤에서 먼저 끊어 봄 (마범대VS소병대 → 마범대VS / 소병대), 그래도 길면 글자 단위
+      word.split(/(?<=VS|vs|\u{1F19A}|[x×:/])|(?=VS|vs|\u{1F19A})/u).forEach(function(part){
+        if(fits(line + part)){ line += part; return; }
+        if(line){ out.push(line); line = ''; }
+        if(fits(part)){ line = part; return; }
+        Array.from(part).forEach(function(ch){ if(!fits(line + ch) && line){ out.push(line); line = ch; } else line += ch; });
+      });
     });
     if(line.trim()) out.push(line.replace(/\s+$/, ''));
     return out;
@@ -1555,11 +1562,11 @@ function calImage(full, Y, Mo, f){
     var k = body.indexOf(' - '), title = k > 0 ? body.slice(0, k) : body, det = k > 0 ? body.slice(k + 3) : '';
     var col = e.end ? C.endTx : (e.g === '0' ? C.g0 : e.g === '1' ? C.g1 : C.ga);
     if(crew){
-      add(title, F(700, FS), C.crewTx, 'center');
+      add(title, F(600, FS), C.crewTx, 'center');
       if(e.time) add(e.time, F(400, FS - 1), C.crewTx, 'center');
-      if(det) add(det, F(400, FS - 2), C.crewTx, 'center');
+      if(det) add(det, F(400, FS - 1), C.crewTx, 'center');
     } else {
-      add(title, F(700, FS), col, 'left');
+      add(title, F(600, FS), col, 'left');
       if(e.time) add(e.time, F(400, FS - 1), C.body, 'left');
       if(det) add(det, F(400, FS - 1), C.body, 'left');
     }
@@ -1584,7 +1591,7 @@ function calImage(full, Y, Mo, f){
   ctx.fillText(f === 'all' ? labels.join(' · ') : labels[+f], W / 2, 92);
   ctx.fillStyle = C.cell; ctx.fillRect(M, HEAD, W - 2 * M, DOW);
   '일월화수목금토'.split('').forEach(function(t, i){
-    ctx.fillStyle = i === 0 ? C.sun : i === 6 ? C.sat : C.num; ctx.font = F(700, 20);
+    ctx.fillStyle = i === 0 ? C.sun : i === 6 ? C.sat : C.num; ctx.font = F(700, 22);
     ctx.fillText(t, M + cw * i + cw / 2, HEAD + DOW / 2 + 1);
   });
   var y = HEAD + DOW; ctx.textBaseline = 'alphabetic';
@@ -1593,8 +1600,8 @@ function calImage(full, Y, Mo, f){
       var x = M + cw * i, inM = dt.getMonth() === Mo;
       ctx.fillStyle = inM ? C.cell : C.out; ctx.fillRect(x, y, cw, r.h);
       if(!inM) return;
-      ctx.textAlign = 'left'; ctx.fillStyle = i === 0 ? C.sun : i === 6 ? C.sat : C.num; ctx.font = F(700, 20);
-      ctx.fillText(String(dt.getDate()), x + PAD, y + 27);
+      ctx.textAlign = 'left'; ctx.fillStyle = i === 0 ? C.sun : i === 6 ? C.sat : C.num; ctx.font = F(700, 22);
+      ctx.fillText(String(dt.getDate()), x + PAD, y + 30);
       var yy = y + NUM + 6;
       r.cells[i].forEach(function(b){
         if(b.crew){ // 엠비크루 크루 방송: 칸 너비 베이지 상자
@@ -1605,7 +1612,7 @@ function calImage(full, Y, Mo, f){
         var ly = yy + (b.crew ? 7 : 0);
         b.out.forEach(function(l){
           ctx.font = l.font; ctx.fillStyle = l.color; ctx.textAlign = l.align;
-          ctx.fillText(l.t, l.align === 'center' ? x + cw / 2 : x + PAD, ly + LH - 7); ly += LH;
+          ctx.fillText(l.t, l.align === 'center' ? x + cw / 2 : x + PAD, ly + LH - 8); ly += LH;
         });
         yy += b.h + GAP;
       });
