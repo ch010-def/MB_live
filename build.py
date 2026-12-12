@@ -1066,7 +1066,7 @@ def member_posts(member, name, prev_posts, pg=""):
     sources = [("yt:" + p, lambda p=p: yt_posts(p)) for p in ([member["path"]] if member["path"] else []) + member["subs"]]
     for l in member["links"]:
         m = SOOP_RE.search(l["value"])
-        if m:
+        if m and SOOP_ON["posts"]:  # '숲 소식: 끄기'면 숲 글은 가져오지 않음
             sources.append(("soop:" + m.group(1).lower(), lambda b=m.group(1): soop_posts(b)))
             break
     out = []
@@ -1147,6 +1147,8 @@ def check(member, prev):
         m = SOOP_RE.search(l["value"])
         if m:
             soop_id = soop_id or m.group(1)
+            if not SOOP_ON["live"]:
+                break  # '숲 라이브 확인: 끄기' → 숲에 묻지 않음 (링크·사진 주소는 그대로)
             v = soop_live(m.group(1))
             if v is None and old.get("soop"):
                 v = old["soop"]  # 확인 실패 시 이전 상태 유지
@@ -1171,6 +1173,8 @@ def check(member, prev):
         if out["on"] and out["video"]:
             return video_title(out["video"]) or old.get("live_title", "")
         if out["soop"]:
+            if not SOOP_ON["title"]:
+                return ""  # '숲 라이브 제목: 끄기'
             return SOOP_TITLES.get(soop_id, "") or old.get("live_title", "")
         if out["fun"]:
             return FUN_TITLES.get(fun_id, "") or old.get("live_title", "")
@@ -1482,6 +1486,108 @@ def copy_map_images(site):
     return n
 
 
+# ── 구글 드라이브 멤버 사진 (Apps Script 웹 앱) ─────────────────────
+# 저장소 비밀 설정 MB_MEMBER_URL = Apps Script 웹 앱 주소 (…/exec). 드라이브 '엠비크루' 폴더 안 멤버 폴더별 사진 목록을 줘요.
+# 폴더 이름 = 멤버 이름 (직함·띄어쓰기는 무시하고 비교). 드라이브에 폴더가 있는 멤버는 드라이브 사진을 써요.
+# 순서: 이름에 '대표'가 들어간 파일(최신 먼저) → 번호 순(같은 번호는 최신 먼저) → 번호 없는 파일(최신 먼저)
+# 움짤: 3MB 미만은 바로 움직이고, 3MB 이상은 멈춘 그림으로 보이다가 누르면 원본을 불러와 움직여요.
+DRIVE_BIG = 3 * 1024 * 1024
+DRIVE_MAX = 30  # 멤버당 최대 장수 (숲 사진과 같게)
+DRIVE_THUMB = "https://drive.google.com/thumbnail?id=%s&sz=w%d"
+DRIVE_ORIG = "https://lh3.googleusercontent.com/d/%s"
+
+
+def drive_order(f):
+    stem = re.sub(r"\s*\(\d+\)$", "", re.sub(r"\.[A-Za-z0-9]+$", "", f.get("name") or ""))  # '가을_001 (1)' → 가을_001
+    try:
+        ts = datetime.fromisoformat(str(f.get("time", "")).replace("Z", "+00:00")).timestamp()
+    except Exception:
+        ts = 0
+    nums = re.findall(r"\d+", stem)
+    if "대표" in stem:
+        return (0, 0, -ts)
+    if nums:
+        return (1, int(nums[-1]), -ts)
+    return (2, 0, -ts)
+
+
+def drive_img(f):
+    """파일 하나 → 화면용 {s: 목록에 보일 주소, o: 크게 볼 주소, p: 1이면 눌러야 움직이는 큰 움짤}"""
+    fid = re.sub(r"[^\w-]", "", str(f.get("id") or ""))
+    if not fid:
+        return None
+    gif = str(f.get("type", "")).lower() == "image/gif" or str(f.get("name", "")).lower().endswith(".gif")
+    try:
+        size = int(f.get("size") or 0)
+    except Exception:
+        size = 0
+    if gif and size >= DRIVE_BIG:
+        return {"s": DRIVE_THUMB % (fid, 800), "o": DRIVE_ORIG % fid, "p": 1}
+    if gif:
+        return {"s": DRIVE_ORIG % fid, "o": DRIVE_ORIG % fid}
+    return {"s": DRIVE_THUMB % (fid, 800), "o": DRIVE_THUMB % (fid, 1600)}
+
+
+def drive_pics(prev):
+    """드라이브 사진 {비교용 이름: {name, src:'drive', imgs, at}}. 못 읽으면 이전 드라이브 결과 그대로, 주소가 없으면 {}"""
+    url = os.environ.get("MB_MEMBER_URL", "").strip()
+    prev = prev if isinstance(prev, dict) else {}
+    old = {k: v for k, v in prev.items() if isinstance(v, dict) and v.get("src") == "drive"}
+    if not url.startswith("https://"):
+        return {}
+    body = get(url, timeout=30)
+    try:
+        j = json.loads(body) if body else None
+    except Exception:
+        j = None
+    if not isinstance(j, dict) or not isinstance(j.get("members"), dict):
+        print("드라이브 사진: 못 읽음 → 이전 결과 %d명 그대로" % len(old))
+        return old
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    out = {}
+    for folder, files in j["members"].items():
+        key = name_key(folder)
+        if not key or not isinstance(files, list):
+            continue
+        files = [f for f in files if isinstance(f, dict) and str(f.get("type", "")).startswith("image/")]
+        imgs = [x for x in (drive_img(f) for f in sorted(files, key=drive_order)) if x][:DRIVE_MAX]
+        if imgs:
+            out[key] = {"name": folder, "src": "drive", "imgs": imgs, "at": now}
+    print("드라이브 사진: %d명, 사진 %d장" % (len(out), sum(len(v["imgs"]) for v in out.values())))
+    return out
+
+
+# ── 마범대 프로필 사진 (저장소 MBU/MBU_profile 폴더) ──────────────────
+# 파일 이름 = 멤버 이름 (예: 구보라.gif). 마범대 페이지 멤버만, 이 사진을 프로필로 써요 (못 불러오면 원래 프사).
+PROFILE_DIR = os.path.join(ROOT, "MBU", "MBU_profile")
+PROFILE_EXT = (".gif", ".png", ".jpg", ".jpeg", ".webp")
+
+
+def profile_files():
+    """{비교용 이름: 파일 이름}"""
+    if not os.path.isdir(PROFILE_DIR):
+        return {}
+    out = {}
+    for fn in sorted(os.listdir(PROFILE_DIR)):
+        if fn.lower().endswith(PROFILE_EXT) and not fn.startswith("."):
+            out.setdefault(name_key(os.path.splitext(fn)[0]), fn)
+    return out
+
+
+def copy_profiles(site, files):
+    """프로필 사진을 사이트(site/profile)로 복사. 반환: 화면 파일 버전에 섞을 표시 (파일이 바뀌면 사이트에 새로 올리게)"""
+    import shutil, hashlib
+    if not files:
+        return ""
+    os.makedirs(os.path.join(site, "profile"), exist_ok=True)
+    h = hashlib.md5()
+    for fn in sorted(files.values()):
+        src = os.path.join(PROFILE_DIR, fn)
+        shutil.copyfile(src, os.path.join(site, "profile", fn))
+        h.update(("%s:%d;" % (fn, os.path.getsize(src))).encode("utf-8"))
+    return h.hexdigest()[:6]
+
+
 def build_cup(files):
     """대회 모음 Gist 파일들 → 화면용 대회 정보 (맵 칸의 이름마다 maps 폴더 정보 붙임)"""
     cup = {"title": "", "events": [], "notes": [], "secs": [], "teams": [], "book": None, "marks": []}
@@ -1534,6 +1640,9 @@ def build_cup(files):
 
 
 CUP_BTN_RE = re.compile(r"^\s*대회\s*버튼\s*[:：]\s*(\S+)")  # '대회 버튼: 끄기' → 마범대 화면 대회 버튼 숨김
+# 숲 자동 확인 켜고 끄기 (목록에 '숲 라이브 확인: 끄기' 등. 줄이 없으면 켜짐)
+SOOP_SW_RE = re.compile(r"^\s*숲\s*(라이브\s*확인|라이브\s*제목|방송\s*제목|소식|사진)\s*[:：]\s*(\S+)")
+SOOP_ON = {"live": True, "title": True, "posts": True, "pics": True}
 
 
 def take_link_gists(text):
@@ -1541,6 +1650,12 @@ def take_link_gists(text):
     반환: (나머지 목록, {"sched": 주소, "past": 주소, "vod": 주소})"""
     keep, urls = [], {}
     for raw in text.splitlines():
+        sw = SOOP_SW_RE.match(raw)
+        if sw:  # '숲 라이브 확인: 끄기' / '숲 라이브 제목: 끄기' / '숲 소식: 끄기' / '숲 사진: 끄기'
+            what = re.sub(r"\s+", "", sw.group(1))
+            key = {"라이브확인": "live", "라이브제목": "title", "방송제목": "title", "소식": "posts", "사진": "pics"}[what]
+            urls["soop_" + key] = "off" if sw.group(2).strip().lower() in ("끄기", "끔", "꺼짐", "끄", "off", "중지", "없음", "x", "0") else "on"
+            continue
         cb = CUP_BTN_RE.match(raw)
         if cb:  # '대회 버튼: 끄기' / '켜기'
             urls["cupbtn"] = "off" if cb.group(1).strip().lower() in ("끄기", "끔", "꺼짐", "끄", "off", "숨김", "숨기기", "끝", "종료", "없음", "x", "0") else "on"
@@ -1858,6 +1973,15 @@ def main():
     if not text.strip():
         print("MEMBER_LIST 설정이 비어 있어요. Settings → Secrets and variables → Actions → Secrets에 넣어 주세요.")
     text, link_urls = take_link_gists(text)  # 다른 Gist 주소 줄 (일정 모음·다시보기 모음), '일정 잠금' 줄
+    # 숲 이용약관 변경(2027-02-01 시행): 2027-01-31 23:50(한국 시간)부터 숲 자동 수집을 저절로 멈춤.
+    #   그 전: 목록 설정과 상관없이 지금처럼 켜짐
+    #   그 뒤: 기본은 꺼짐. 목록에 '숲 ○○: 켜기'라고 적은 것만 켜짐 ('끄기'라고 적거나 줄이 없으면 꺼짐)
+    after = datetime.now(timezone(timedelta(hours=9))) >= datetime(2027, 1, 31, 23, 50, tzinfo=timezone(timedelta(hours=9)))
+    for k in SOOP_ON:
+        SOOP_ON[k] = (link_urls.get("soop_" + k) == "on") if after else True
+    offs = [n for k, n in (("live", "라이브 확인"), ("title", "라이브 제목"), ("posts", "소식"), ("pics", "사진")) if not SOOP_ON[k]]
+    if offs:
+        print("숲 끔: " + ", ".join(offs) + " (2027-01-31 23:50부터 기본 꺼짐, 목록에 '켜기'로 적은 것만 켜짐)")
     SCHED_LOCK[0] = link_urls.get("lock", "on")
     text, secs = take_sections(text)  # '멤버 사진'·'다시보기' 칸은 멤버 목록과 따로 처리
     pic_list = parse_pics(secs["pics"])
@@ -1956,16 +2080,27 @@ def main():
                 seen.add((p.get("pg", ""), p["id"]))
                 uniq.append(p)
         posts = uniq
+        if not SOOP_ON["posts"]:  # 이전에 받아 둔 숲 글도 바로 빼기
+            posts = [p for p in posts if p.get("src") != "soop"]
     except Exception as e:
         print("소식 처리 중 오류(라이브 확인에는 영향 없음):", type(e).__name__)
         posts = [p for p in prev_data.get("posts", []) if isinstance(p, dict)] if isinstance(prev_data.get("posts"), list) else []
         posts_updated = prev_data.get("postsUpdated", "")
     # 멤버 사진 (엠비크루 멤버만). 무슨 오류가 나도 라이브 결과에는 영향 없게 감쌈
     try:
-        pics = member_pics(pic_list, prev_data.get("pics"))
+        if not SOOP_ON["pics"]:  # '숲 사진: 끄기' → 숲 게시글 사진은 가져오지도, 이전 것을 보여 주지도 않음
+            pic_list = []  # 지금 멤버 사진은 전부 숲 게시글에서 가져와요
+        prev_soop = {k: v for k, v in (prev_data.get("pics") or {}).items() if isinstance(v, dict) and v.get("src") != "drive"} \
+            if isinstance(prev_data.get("pics"), dict) else {}
+        pics = member_pics(pic_list, prev_soop)
     except Exception as e:
         print("멤버 사진 처리 중 오류(라이브 확인에는 영향 없음):", type(e).__name__)
-        pics = prev_data.get("pics") if isinstance(prev_data.get("pics"), dict) else {}
+        pics = {k: v for k, v in prev_data.get("pics").items() if isinstance(v, dict) and v.get("src") != "drive"} \
+            if isinstance(prev_data.get("pics"), dict) and SOOP_ON["pics"] else {}
+    try:  # 드라이브에 폴더가 있는 멤버는 드라이브 사진으로 (숲 사진보다 먼저)
+        pics.update(drive_pics(prev_data.get("pics")))
+    except Exception as e:
+        print("드라이브 사진 처리 중 오류(라이브 확인에는 영향 없음):", type(e).__name__)
     i = 0
     out_pages = []
     for pg in pages:
@@ -1976,6 +2111,19 @@ def main():
             i += n
         out_pages.append(gs)
     out_groups = out_pages[0]
+    prof = profile_files()
+    nprof = 0
+    for k in range(1, len(out_pages)):  # 마범대(계열사) 페이지 멤버만
+        for g in out_pages[k]:
+            for r in g["members"]:
+                nm = r.get("name") or ""  # '이사장 마예준'·'G-Z 이영한'처럼 앞에 붙은 말은 빼고 비교
+                fn = prof.get(name_key(nm)) or (prof.get(name_key(nm.split()[-1])) if nm.split() else None)
+                if fn:
+                    r["avatar0"] = r.get("avatar", "")  # 못 불러오면 원래 프사로
+                    r["avatar"] = "profile/" + urllib.parse.quote(fn)
+                    nprof += 1
+    if prof:
+        print("마범대 프로필 사진: 파일 %d개, 적용 %d명" % (len(prof), nprof))
     data = {
         "title": title or "라이브 보드",
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -1988,6 +2136,7 @@ def main():
         "vod": vod,
         "cup": cup,  # 마범대 화면 '대회' 버튼 (대회 모음 Gist + 저장소 maps 폴더)
         "links": links,  # 마범대 화면 '링크' 버튼: 적은 순서 그대로  # 크루 다시보기: 목록에 적은 순서 그대로 (화면에서 최신 시즌·회차가 앞으로)
+        "soopOff": [k for k in ("live", "title", "posts", "pics") if not SOOP_ON[k]],  # 꺼진 숲 기능 (화면 안내 문구용)
         "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "schedSrc": sched_src,
         "pastSrc": past_src,  # 지난 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 페이지가 저장소의 최신 결과(live-data)를 찾을 때 씀
@@ -2003,10 +2152,15 @@ def main():
             print("맵 그림 %d개 사이트에 복사" % nimg)
     except Exception as e:
         print("맵 그림 복사 오류:", type(e).__name__)
+    try:
+        psig = copy_profiles(site, prof)
+    except Exception as e:
+        print("프로필 사진 복사 오류:", type(e).__name__)
+        psig = ""
     with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
         page = f.read()
     import hashlib
-    data["code"] = hashlib.md5(page.encode("utf-8")).hexdigest()[:10]  # 화면 파일 버전 (사이트 화면이 옛 버전인지 알아보는 데 씀)
+    data["code"] = hashlib.md5((page + psig).encode("utf-8")).hexdigest()[:10]  # 프로필 사진이 바뀌어도 새로 올림  # 화면 파일 버전 (사이트 화면이 옛 버전인지 알아보는 데 씀)
     if site_open() or SCHED_LOCK[0] == "off":
         out = data
         print("공개: 일정도 잠그지 않고 올림 (%s)" % ("SITE_OPEN=1" if site_open() else "목록의 '일정 잠금: 끄기'"))
