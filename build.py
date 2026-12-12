@@ -1909,6 +1909,22 @@ def seal(data):
     return pub
 
 
+def seal_part(out, subx):
+    """일정 잠금을 껐을 때: 크루 졸업 페이지만 암호화해서 붙임 (partLock 표시). 비밀번호가 없으면 크루 졸업 페이지는 빼고 올림"""
+    key = lock_key() if subx else None
+    if not key:
+        return out
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        import base64
+        iv = os.urandom(12)
+        ct = AESGCM(key).encrypt(iv, json.dumps({"subx": subx}, ensure_ascii=False).encode("utf-8"), None)
+        return dict(out, partLock=True, sec={"iv": base64.b64encode(iv).decode(), "ct": base64.b64encode(ct).decode()})
+    except Exception as e:
+        print("⚠️ 크루 졸업 페이지 암호화 실패 → 이번에는 빼고 올림:", type(e).__name__)
+        return out
+
+
 def unseal(d):
     """잠긴 칸을 풀어서 합친 결과. 못 풀면 공개 칸만 (라이브 등은 그대로 이어서 씀)"""
     if not (isinstance(d, dict) and d.get("locked")):
@@ -2175,7 +2191,8 @@ def main():
     import hashlib
     data["code"] = hashlib.md5((page + psig).encode("utf-8")).hexdigest()[:10]  # 프로필 사진이 바뀌어도 새로 올림  # 화면 파일 버전 (사이트 화면이 옛 버전인지 알아보는 데 씀)
     if site_open() or SCHED_LOCK[0] == "off":
-        out = dict(data, sub=[s for s in data["sub"] if not s.get("secret")])  # 잠그지 않을 때는 크루 졸업 페이지를 아예 빼요
+        out = dict(data, sub=[s for s in data["sub"] if not s.get("secret")])
+        out = seal_part(out, [s for s in data["sub"] if s.get("secret")])  # 일정은 공개해도 크루 졸업 페이지는 비밀번호로
         print("공개: 일정도 잠그지 않고 올림 (%s)" % ("SITE_OPEN=1" if site_open() else "목록의 '일정 잠금: 끄기'"))
     else:
         out = seal(data)

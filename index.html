@@ -1004,13 +1004,13 @@ function unsealInto(out, x){ // 푼 일정·메모를 공개 칸에 합침
   return out;
 }
 function openData(d){ // 잠긴 칸(sec)이 있으면 풀어서 합치고, 못 풀면 locked 표시를 단 공개 칸 그대로
-  if(!d || !d.locked) return Promise.resolve(d); // 잠그지 않은 데이터 (공개 스위치를 켰을 때 등)
+  if(!d || !(d.locked || d.partLock)) return Promise.resolve(d); // 잠그지 않은 데이터 (partLock = 일정은 공개, 크루 졸업만 잠김)
   if(d.sec){ LAST_SEC = d.sec; LAST_RAW = d; }
   var out = {}; for(var k in d) if(k !== 'sec') out[k] = d[k];
   if(!d.sec) return Promise.resolve(out); // 일정을 빼고 올린 상태
   return lockKey()
     .then(function(k){ return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(d.sec.iv)}, k, b64d(d.sec.ct)); })
-    .then(function(buf){ delete out.locked; return unsealInto(out, JSON.parse(new TextDecoder().decode(buf))); },
+    .then(function(buf){ delete out.locked; delete out.partLock; return unsealInto(out, JSON.parse(new TextDecoder().decode(buf))); },
           function(e){ if(e !== 0 && lockRaw()) lockForget(); return out; }); // 저장된 열쇠로 안 풀리면(바뀌었으면) 잊어버림
 }
 function lockOut(){ if(location.hash !== '#logout') return; lockForget(); history.replaceState(null, '', location.pathname + location.search); location.reload(); }
@@ -1018,7 +1018,7 @@ lockOut(); window.addEventListener('hashchange', lockOut);
 (function(){ // 제목 5번 연속 → 입력 창 (1.5초 안에 이어서 누르면 계속 셈)
   var n = 0, t = 0;
   $('title').addEventListener('click', function(){
-    if(!(lastData && lastData.locked)) return;
+    if(!(lastData && (lastData.locked || lastData.partLock))) return; // 일정 잠금을 꺼도 크루 졸업이 잠겨 있으면 입력 창
     n = Date.now() - t < 1500 ? n + 1 : 1; t = Date.now();
     if(n >= 5){ n = 0; $('lkPw').value = ''; $('lkOk').disabled = false; $('lkDim').hidden = false; setTimeout(function(){ $('lkPw').focus(); }, 50); }
   });
@@ -1038,7 +1038,7 @@ lockOut(); window.addEventListener('hashchange', lockOut);
         LOCK_MEM = raw; // 저장이 막혀도 이 탭에서는 열림
         try{ localStorage.setItem(LOCK_LS, raw); localStorage.removeItem('mbShared'); }catch(err){}
         LOCK_CK = null; shut();
-        openData(LAST_RAW).then(function(d){ if(d && !d.locked){ render(d); route(); } load(false); }); // 새로고침 없이 바로 열기
+        openData(LAST_RAW).then(function(d){ if(d && !d.locked && !d.partLock){ render(d); route(); } load(false); }); // 새로고침 없이 바로 열기
       }, shut);
   });
 })();
@@ -2539,7 +2539,7 @@ function share(d){ // 받은 결과를 다른 탭도 쓰게 저장 (더 최신�
   if(d && d.groups && stamp(d) > stamp(fromShared())) lsSet('mbShared', JSON.stringify(d));
   return d;
 }
-function fromShared(){ try{ var d = JSON.parse(lsGet('mbShared') || 'null'); if(d && d.locked && lockRaw()) return null; return d && d.groups && d.repo === (lastData && lastData.repo) ? d : null; }catch(e){ return null; } }
+function fromShared(){ try{ var d = JSON.parse(lsGet('mbShared') || 'null'); if(d && (d.locked || d.partLock) && lockRaw()) return null; return d && d.groups && d.repo === (lastData && lastData.repo) ? d : null; }catch(e){ return null; } }
 function apiAllowed(){
   var now = Date.now();
   var off = Math.max(API_OFF_UNTIL, +lsGet('mbApiOff') || 0);
