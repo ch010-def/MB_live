@@ -164,12 +164,18 @@ def split_pages(text):
         if i and not any(l.strip() and not l.strip().startswith("#") for l in lines):
             continue
         title, groups, extras = parse_list("\n".join(lines))
-        key = "" if i == 0 else (re.sub(r"[^a-z0-9]", "", label.lower()) or "p%d" % i)
+        secret = bool(i) and "졸업" in label  # 크루 졸업 페이지: 잠긴 칸에만 넣어요
+        key = "" if i == 0 else ("grad" if secret else (re.sub(r"[^a-z0-9]", "", label.lower()) or "p%d" % i))
         while key in used:
             key += "2"
         used.add(key)
-        pages.append({"key": key, "label": label, "title": title, "groups": groups, "extras": extras})
-    return share_extras(pages)
+        pages.append({"key": key, "label": label, "title": title, "groups": groups, "extras": extras, "secret": secret})
+    # 크루 졸업 페이지는 일정·메모를 나눠 받지 않음 ([공] 일정이 그 페이지·전체 일정에 또 나오지 않게)
+    share_extras([p for p in pages if not p["secret"]])
+    for p in pages:
+        if p["secret"]:
+            p["extras"] = {"schedule": [], "memo": []}
+    return pages
 
 
 def share_extras(pages):
@@ -1226,6 +1232,8 @@ def read_gist(url):
         keep = [(n, b) for n, b in files if not re.search(r"퇴사|메모|보관", n)]
         if len(keep) < len(files):
             print("목록: 메모용 파일 %d개는 건너뜀" % (len(files) - len(keep)))
+        # 파일 이름에 '졸업'이 들어간 파일 = '크루 졸업' 페이지 (비밀번호를 넣어야 보임. 예: 98_크루 졸업)
+        keep = [(n, ("페이지 크루 졸업\n" + b) if "졸업" in n else b) for n, b in keep]
         if keep:
             return "\n\n".join(body for _, body in keep)
     raw = "https://gist.githubusercontent.com/%s/%s/raw?t=%d" % (m.group(1), m.group(2), datetime.now().timestamp())
@@ -1882,10 +1890,12 @@ def lock_key():
 def seal(data):
     """일정·메모를 잠근 결과. 비밀번호가 없거나 암호화에 실패하면 일정·메모를 뺀 공개 칸만 (locked 표시)"""
     sec = {k: data.get(k) for k in SECRET_KEYS}
-    sec["sub"] = [{"key": s.get("key"), "schedule": s.get("schedule", []), "memo": s.get("memo", [])} for s in data.get("sub", [])]
+    open_sub = [s for s in data.get("sub", []) if not s.get("secret")]
+    sec["sub"] = [{"key": s.get("key"), "schedule": s.get("schedule", []), "memo": s.get("memo", [])} for s in open_sub]
+    sec["subx"] = [s for s in data.get("sub", []) if s.get("secret")]  # 크루 졸업 페이지 통째로 (비밀번호를 넣어야 보임)
     pub = {k: v for k, v in data.items() if k not in SECRET_KEYS}
     pub.update({"schedule": [], "memo": [], "locked": True})
-    pub["sub"] = [dict(s, schedule=[], memo=[]) for s in data.get("sub", [])]
+    pub["sub"] = [dict(s, schedule=[], memo=[]) for s in open_sub]
     key = lock_key()
     if key:
         try:
@@ -1925,6 +1935,7 @@ def unseal(d):
         e = subs.get(sp.get("key"))
         if e:
             sp["schedule"], sp["memo"] = e.get("schedule", []), e.get("memo", [])
+    out["sub"] = list(out.get("sub", [])) + [s for s in x.get("subx", []) if isinstance(s, dict)]  # 크루 졸업 페이지
     return out
 
 
@@ -2058,7 +2069,8 @@ def main():
     # 소식에서 무슨 오류가 나도 라이브 결과는 그대로 페이지에 올라가도록 통째로 감쌈
     try:
         # 소식: 마지막으로 가져온 지 9분이 지났을 때만 새로 가져오고, 아니면 이전 결과를 그대로 씀
-        prev_posts = [p for p in prev_data.get("posts", []) if isinstance(p, dict) and p.get("id")]
+        hide_pg = {pg["key"] for pg in pages if pg.get("secret")}  # 크루 졸업 멤버 글은 가져오지 않음 (소식은 누구나 보는 칸이라)
+        prev_posts = [p for p in prev_data.get("posts", []) if isinstance(p, dict) and p.get("id") and p.get("pg", "") not in hide_pg]
         PREV_POST_TS.update({p["id"]: (p.get("ts"), p.get("est", False)) for p in prev_posts})
         posts_updated = prev_data.get("postsUpdated", "")
         try:
@@ -2069,7 +2081,7 @@ def main():
             POST_DEADLINE[0] = time.time() + 90  # 소식은 최대 약 1분 반까지만 (소식을 가져오는 실행에서만, 그만큼 페이지 반영이 늦어질 수 있어요)
             with ThreadPoolExecutor(6) as ex:  # 라이브 확인(8개)보다 적게 (유튜브 로봇 확인 위험 줄이기)
                 lists = list(ex.map(lambda mr: member_posts(mr[0][1], mr[1]["name"], [p for p in prev_posts if p.get("pg", "") == mr[0][0]], mr[0][0]),
-                                    zip(allm, results)))
+                                    [mr for mr in zip(allm, results) if mr[0][0] not in hide_pg]))
             posts = [p for l in lists for p in l]
             posts_updated = datetime.now(timezone.utc).isoformat(timespec="seconds")
         else:
@@ -2142,7 +2154,8 @@ def main():
         "pastSrc": past_src,  # 지난 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 일정 모음 Gist에서 읽은 내용 (다음 실행에서 못 읽을 때 대신 씀)  # 페이지가 저장소의 최신 결과(live-data)를 찾을 때 씀
         # 계열사 페이지 (Gist 목록의 '페이지 MBU' 아래). 멤버·일정·메모는 페이지마다 따로, 소식은 posts의 pg로 구분
         "sub": [{"key": pg["key"], "label": pg["label"], "title": pg["title"] or pg["label"], "groups": out_pages[k],
-                 "schedule": pg["extras"]["schedule"], "memo": pg["extras"]["memo"]} for k, pg in enumerate(pages) if k],
+                 "schedule": pg["extras"]["schedule"], "memo": pg["extras"]["memo"], **({"secret": True} if pg.get("secret") else {})}
+                for k, pg in enumerate(pages) if k],
     }
     site = os.path.join(ROOT, "site")
     os.makedirs(site, exist_ok=True)
@@ -2162,7 +2175,7 @@ def main():
     import hashlib
     data["code"] = hashlib.md5((page + psig).encode("utf-8")).hexdigest()[:10]  # 프로필 사진이 바뀌어도 새로 올림  # 화면 파일 버전 (사이트 화면이 옛 버전인지 알아보는 데 씀)
     if site_open() or SCHED_LOCK[0] == "off":
-        out = data
+        out = dict(data, sub=[s for s in data["sub"] if not s.get("secret")])  # 잠그지 않을 때는 크루 졸업 페이지를 아예 빼요
         print("공개: 일정도 잠그지 않고 올림 (%s)" % ("SITE_OPEN=1" if site_open() else "목록의 '일정 잠금: 끄기'"))
     else:
         out = seal(data)
