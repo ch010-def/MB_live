@@ -55,6 +55,7 @@ jobs:
         env:
           PREV_FILE: ${{ runner.temp }}/prev.json
           MEMBER_LIST: ${{ secrets.MEMBER_LIST }}
+          MB_MEMBER_URL: ${{ secrets.MB_MEMBER_URL }}  # 구글 드라이브 멤버 사진 목록 (Apps Script 웹 앱 주소)
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}  # 일정·소식 잠금 비밀번호 (사이트에서 이 비밀번호로 열어요)
           SITE_OPEN: ${{ vars.SITE_OPEN }}  # 1로 두면 일정·소식도 잠그지 않고 공개 (Settings → Secrets and variables → Actions → Variables)
           GH_TOKEN: ${{ github.token }}  # 일정 모음 Gist 읽기용 (GitHub API 요청 한도 넉넉하게)
