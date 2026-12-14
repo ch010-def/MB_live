@@ -1427,7 +1427,7 @@ function calEvents(full){
     });
   });
   for(var k in byDay) byDay[k].sort(function(a, b){
-    return (a.solo - b.solo) || ((a.time ? 1 : 0) - (b.time ? 1 : 0)) || (a.time && b.time ? tmin(a.time) - tmin(b.time) : 0) || (a.o - b.o);
+    return (a.solo - b.solo) || ((a.time ? 0 : 1) - (b.time ? 0 : 1)) || (a.time && b.time ? tmin(a.time) - tmin(b.time) : 0) || (a.o - b.o); // 시간 있는 일정 먼저(시간순), 시간 미정은 아래로
   });
   return {grps: grps, byDay: byDay};
 }
@@ -1786,8 +1786,15 @@ function renderSchedule(sched, memo){
     if(ap){ var hh = +ap[2] % 12 + (ap[1] === '오후' ? 12 : 0); tm = (hh < 10 ? '0' : '') + hh + ':00'; }
     r.appendChild(el('span', tm ? 'st' : 'st no', tm || '·'));
     r.appendChild(withLinks(el('span', 'tx'), text));
+    r._t = /^\d{1,2}:\d{2}$/.test(tm) ? tmin(tm) : 9999; // 시간 미정은 맨 아래
     day.appendChild(r);
     if(day._when === 'today' && !isEndLine(text)) upcoming++; // 버튼 숫자는 오늘 일정 줄 수
+  });
+  // 같은 날 칸 안에서 시간 있는 일정 먼저(시간순), 시간 미정은 아래로 (같은 시간끼리는 적힌 순서 그대로)
+  [].forEach.call(ul.children, function(li){
+    var rows = [].filter.call(li.children, function(c){ return c.classList.contains('srow'); });
+    rows.map(function(r, i){ return [r, i]; }).sort(function(a, b){ return (a[0]._t - b[0]._t) || (a[1] - b[1]); })
+      .forEach(function(p){ li.appendChild(p[0]); });
   });
   // 갠방 줄은 그날 칸 맨 아래로
   [].forEach.call(ul.querySelectorAll('.ssolo'), function(r){ r.parentNode.appendChild(r); });
