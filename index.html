@@ -345,6 +345,20 @@ body.v-cal .hero,body.v-cal #guideMain,body.v-cal #guideSub{display:none}
 .ce.cekx{background:rgba(255,255,255,.09)}
 .ce.cekt{background:rgba(255,214,10,.10)}
 .ce.cekm{background:transparent}
+/* 다크 모드 칸 색: 반투명 대신 어두운 단색 (바탕이 비쳐 탁해지지 않게)
+   왼쪽 띠 = 누구 일정인지 (범례·라이트 모드와 같은 색: 엠비크루 주황 · 마범대 파랑 · 같이 초록) — 대회·외부여도 띠는 그대로
+   칸 바탕 = 무슨 일정인지 (기본 · 외부 회색 · 대회 금색 · 다른 대학 경기 옅은 금색 · 메모 없음) — 라이트 모드와 같은 뜻 */
+html:not(.light) .ce{color:#eef1f7;border-left-width:4px}
+html:not(.light) .ce.g0{background:#4a3126}
+html:not(.light) .ce.g1{background:#22355a}
+html:not(.light) .ce.ga{background:#1d4338}
+html:not(.light) .ce.cupce{background:#4a4019}
+html:not(.light) .ce.cekx{background:#2b2f3a}
+html:not(.light) .ce.cekt{background:#332f22}
+html:not(.light) .ce.cekm{background:transparent}
+html:not(.light) .sched .srow.cuprow{background:#3a3318}
+html:not(.light) .sched .srow.rowkx{background:#262a34}
+html:not(.light) .sched .srow.rowkt{background:#2c2920}
 .sched .srow.rowkx{background:rgba(255,255,255,.07);border-radius:8px;padding:4px 8px;margin:0 -8px}
 .sched .srow.rowkt{background:rgba(255,214,10,.07);border-radius:8px;padding:4px 8px;margin:0 -8px}
 .gt.gkx{background:#5d6378}.gt.gkt{background:#8a7a2c}.gt.gkm{background:transparent;color:inherit;border:1px solid #4c8dff}
