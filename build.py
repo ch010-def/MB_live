@@ -178,6 +178,9 @@ def split_pages(text):
     return pages
 
 
+KIND_TAGS = "외대타메"  # 일정 색 구분 글자 ([마외] [마대] [마타] [마메])
+
+
 def share_extras(pages):
     """일정·메모를 한 곳에 적고 줄 앞 표시로 보일 페이지를 정함.
     표시 없음 = 기본 페이지(엠비크루), [공]/[공통] = 모든 페이지, [마]/[MBU]/[마범대] = 그 페이지, [엠]/[엠비크루] = 기본 페이지.
@@ -208,6 +211,10 @@ def share_extras(pages):
         if not m:
             return [own], line
         t = m.group(1).strip().lower()
+        # 색 구분 표시: [마외] 외부 · [마대] 대회 · [마타] 대회 중 다른 대학 경기 · [마메] 메모
+        # → 그 페이지([마])로 보내고, 줄 끝에 ⟪외⟫ 같은 표시를 붙여 화면이 색을 정해요 (화면에는 안 보임)
+        if t not in names and len(t) >= 2 and t[-1] in KIND_TAGS and t[:-1] in names:
+            return [names[t[:-1]]], line[m.end():].rstrip() + " ⟪" + t[-1] + "⟫"
         if t in ("공", "공통", "전체", "모두", "all"):
             return allkeys, line[m.end():]
         if t in names:

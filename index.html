@@ -342,6 +342,12 @@ body.v-cal .hero,body.v-cal #guideMain,body.v-cal #guideSub{display:none}
 .ce.g1{background:rgba(76,141,255,.16);border-color:var(--g1)}
 .ce.ga{background:rgba(47,196,154,.16);border-color:var(--ga)}
 .ce.cupce{background:rgba(255,214,10,.24)}
+.ce.cekx{background:rgba(255,255,255,.09)}
+.ce.cekt{background:rgba(255,214,10,.10)}
+.ce.cekm{background:transparent}
+.sched .srow.rowkx{background:rgba(255,255,255,.07);border-radius:8px;padding:4px 8px;margin:0 -8px}
+.sched .srow.rowkt{background:rgba(255,214,10,.07);border-radius:8px;padding:4px 8px;margin:0 -8px}
+.gt.gkx{background:#5d6378}.gt.gkt{background:#8a7a2c}.gt.gkm{background:transparent;color:inherit;border:1px solid #4c8dff}
 .gt.gcup{background:rgba(255,214,10,.85);color:#3a2e00}
 .sched .srow.cuprow{background:rgba(255,214,10,.14);border-radius:8px;padding:4px 8px;margin:0 -8px}
 .cmore{font-size:10.5px;color:var(--muted)}
@@ -735,6 +741,11 @@ html.light .cc.past .n{color:#9a9eaa}
 html.light .cc.past.sun .n{color:#d99aa3}html.light .cc.past.sat .n{color:#93acd8}
 html.light .cc.sel{box-shadow:inset 0 0 0 2px #c99a3a}
 html.light .ce.cupce{background:rgba(255,206,0,.32)}
+html.light .ce.cekx{background:rgba(0,0,0,.05)}
+html.light .ce.cekt{background:rgba(255,206,0,.13)}
+html.light .sched .srow.rowkx{background:rgba(0,0,0,.04)}
+html.light .sched .srow.rowkt{background:rgba(255,206,0,.1)}
+html.light .gt.gkx{background:#9aa0b2}html.light .gt.gkt{background:#c9b44a}
 html.light .sched .srow.cuprow{background:rgba(255,206,0,.2)}
 html.light .ce .clnk{background:var(--soft);border-color:var(--soft-line);color:var(--soft-ink)}
 /* 크루 다시보기 */
@@ -1280,7 +1291,14 @@ function render(full){
 }
 
 // "11/3(월) 17:00 내용" 또는 "11월 3일 ..." 형태면 날짜를 따로 보여주고 오늘·지난 일정을 표시
+// 일정 색 구분 표시: Gist의 [마외]·[마대]·[마타]·[마메]를 build.py가 줄 끝 ⟪외⟫ 등으로 바꿔 보내요 (화면에는 안 보이게 뗌)
+var KIND_RE = /\s*⟪(외|대|타|메)⟫\s*$/;
 function parseItem(line){
+  var km = String(line || '').match(KIND_RE), kind = km ? km[1] : '';
+  if(km) line = line.replace(KIND_RE, '');
+  var it = parseItem0(line); it.kind = kind; return it;
+}
+function parseItem0(line){
   var m = line.match(/^(?:(\d{4})\s*[\/.년-]\s*)?(\d{1,2})\s*[\/.월]\s*(\d{1,2})\s*일?\s*(\([^)]*\))?\s*(.*)$/);
   if(!m) return {text: line};
   var Y = m[1] ? +m[1] : 0; m = [m[0], m[2], m[3], m[4], m[5]]; // 년도 적힌 일정 (2027년 줄 아래)
@@ -1392,14 +1410,16 @@ function calEvents(full){
     g.sched.forEach(function(line, li){
       var it = parseItem(line), text, tm = '';
       if(it.date){ cur = it; text = it.text; tm = it.time || ''; }
-      else { if(!cur) return; text = line; }
+      else { if(!cur) return; text = it.text; }
       text = text.replace(/^~\s*(?:\d{1,2}\s*[\/.월]\s*)?\d{1,2}\s*일?\s*(?:\([^)]*\))?\s*/, '');
       if(!text.trim()) return;
       if(!tm){ var t2 = text.match(/^\s*(\d{1,2}:\d{2})\s+(.*)$/); if(t2){ tm = t2[1]; text = t2[2]; } }
       var solo = /^\s*갠방\s*[:：]/.test(text);
       var id = dkey(cur.start) + '|' + tm + '|' + text;
       if(seen[id]){ if(seen[id].g !== String(gi)) seen[id].g = 'a'; return; } // [공] 일정: 두 그룹에 다 있으면 한 번만, 두 색으로 (같은 그룹 안에서 겹친 줄은 그냥 한 번)
-      var ev = {g: String(gi), time: tm, text: text, solo: solo, o: gi * 10000 + li, end: isEndLine(text), cup: !solo && !!isCup && isCup(cur.start, text)};
+      // 색 구분 표시가 있으면 그대로 (대 = 대회), 없으면 대회 Gist·대회 이름으로 자동 판단
+      var ev = {g: String(gi), time: tm, text: text, solo: solo, o: gi * 10000 + li, end: isEndLine(text), kind: it.kind,
+                cup: it.kind ? it.kind === '대' : (!solo && !!isCup && isCup(cur.start, text))};
       seen[id] = ev;
       for(var d = new Date(cur.start); d <= cur.end; d.setDate(d.getDate() + 1)){
         (byDay[dkey(d)] = byDay[dkey(d)] || []).push(ev);
@@ -1411,6 +1431,8 @@ function calEvents(full){
   });
   return {grps: grps, byDay: byDay};
 }
+// 외 = 외부 일정(회색 배경), 타 = 대회 중 다른 대학 경기(옅은 노랑), 메 = 메모(배경 없이 왼쪽 선만)
+function kindCls(e, w){ var c = {'외': 'kx', '타': 'kt', '메': 'km'}[e.kind]; return c ? ' ' + w + c : ''; }
 function tmin(t){ var p = t.split(':'); return +p[0] * 60 + +p[1]; }
 function calShow(ev){ return CAL.f === 'all' || ev.g === 'a' || ev.g === CAL.f; }
 function calTag(g, grps){
@@ -1431,6 +1453,10 @@ function renderCal(full){
   if(Object.keys(data.byDay).some(function(k){ return k.indexOf(mk) === 0 && data.byDay[k].some(function(e){ return e.cup; }); })){
     var cb = el('b'); cb.appendChild(el('span', 'gt gcup', '대')); cb.appendChild(document.createTextNode('대회')); leg.appendChild(cb);
   }
+  [['외', 'gkx', '외부 일정'], ['타', 'gkt', '다른 대학 경기'], ['메', 'gkm', '메모']].forEach(function(p){
+    if(!Object.keys(data.byDay).some(function(k){ return k.indexOf(mk) === 0 && data.byDay[k].some(function(e){ return e.kind === p[0]; }); })) return;
+    var b = el('b'); b.appendChild(el('span', 'gt ' + p[1], p[0])); b.appendChild(document.createTextNode(p[2])); leg.appendChild(b);
+  });
   leg.appendChild(el('span', 'calhint', '날짜를 선택하면 아래에 상세 일정이 표시돼요'));
   var fb = $('calF'); fb.innerHTML = '';
   [['all', '전체']].concat(grps.slice(0, 2).map(function(g, i){ return [String(i), g.label]; })).forEach(function(p){
@@ -1520,7 +1546,7 @@ function renderCal(full){
     c.appendChild(el('div', 'n', String(d.getDate())));
     var shown = evs.filter(function(e){ return !e.solo; }), dots = el('div', 'cdots');
     // 일정은 전부 넣고, 5번째부터는 xtra 표시 (보통 화면은 4개까지만 보이고 큰 화면은 전부 보임)
-    shown.forEach(function(e, j){ c.appendChild(cellText(el('div', 'ce g' + e.g + (j >= 4 ? ' xtra' : '') + (e.end ? ' endce' : '') + (e.cup ? ' cupce' : ''), e.time ? e.time + ' ' : ''), e.text)); });
+    shown.forEach(function(e, j){ c.appendChild(cellText(el('div', 'ce g' + e.g + (j >= 4 ? ' xtra' : '') + (e.end ? ' endce' : '') + (e.cup ? ' cupce' : '') + kindCls(e, 'ce'), e.time ? e.time + ' ' : ''), e.text)); });
     if(shown.length > 4) c.appendChild(el('div', 'cmore', '+' + (shown.length - 4) + '개'));
     shown.slice(0, 5).forEach(function(e){ dots.appendChild(el('i', 'g' + e.g)); });
     c.appendChild(dots);
@@ -1540,7 +1566,7 @@ function renderCal(full){
   if(!evs.length){ box.appendChild(el('p', 'hint', '이날은 일정이 없어요. 다른 날짜를 눌러 보세요.')); return; }
   var ul = el('div', 'sched');
   evs.forEach(function(e){
-    var r = el('div', 'srow' + (e.solo ? ' solo' : '') + (e.cup ? ' cuprow' : ''));
+    var r = el('div', 'srow' + (e.solo ? ' solo' : '') + (e.cup ? ' cuprow' : '') + kindCls(e, 'row'));
     r.appendChild(el('span', e.time ? 'st' : 'st no', e.time || '·'));
     var tx = el('span', 'tx'); tx.appendChild(calTag(e.g, grps));
     if(e.solo){ tx.appendChild(document.createTextNode('갠방 ')); tx.appendChild(soloChips(e.text.replace(/^\s*갠방\s*[:：]\s*/, ''))); }
@@ -1576,7 +1602,7 @@ function calImage(full, Y, Mo, f){
   var FONT = getComputedStyle(document.body).fontFamily || 'sans-serif';
   var C = {navy:'#141e4f', cell:'#ededf1', out:'#e2e3e8', vline:'#d2d2d5', wline:'#7f7f7f', black:'#000000',
     sun:'#c00000', sat:'#0000ff', num:'#111111', g0:'#843c0c', g1:'#002060', ga:'#0f6e56', body:'#1a1a1a',
-    crewBg:'#e6d5cc', crewLine:'#b9a79d', crewTx:'#2b211c', endTx:'#c0244f', cup:'#c00048'};
+    crewBg:'#e6d5cc', crewLine:'#b9a79d', crewTx:'#2b211c', endTx:'#c0244f', cup:'#C4004F', kx:'#0070C0'};
   // 원래 PPT 달력 그림과 같은 너비(1165)·글자 크기: 제목 22, 시간·내용 21, 줄 간격 32
   var W = 1165, M = 18, HEAD = 108, DOW = 48, PAD = 10, NUM = 40, LH = 32, FS = 22, GAP = 18;
   var F = function(w, sz){ return w + ' ' + sz + 'px ' + FONT; };
@@ -1620,13 +1646,14 @@ function calImage(full, Y, Mo, f){
       return {crew: false, out: out};
     }
     var k = body.indexOf(' - '), title = k > 0 ? body.slice(0, k) : body, det = k > 0 ? body.slice(k + 3) : '';
-    var col = e.cup ? C.cup : e.end ? C.endTx : (e.g === '0' ? C.g0 : e.g === '1' ? C.g1 : C.ga);
+    var col = e.kind === '외' ? C.kx : (e.kind === '타' || e.kind === '메') ? C.black : e.cup ? C.cup : e.end ? C.endTx : (e.g === '0' ? C.g0 : e.g === '1' ? C.g1 : C.ga);
+    var tw = e.kind === '메' ? 400 : 600; // 메모는 보통 굵기
     if(crew){
       add(title, F(600, FS), C.crewTx, 'center');
       if(e.time) add(e.time, F(400, FS - 1), C.crewTx, 'center');
       if(det) add(det, F(400, FS - 1), C.crewTx, 'center');
     } else {
-      add(title, F(600, FS), col, 'left');
+      add(title, F(tw, FS), col, 'left');
       if(e.time) add(e.time, F(400, FS - 1), C.body, 'left');
       if(det) add(det, F(400, FS - 1), C.body, 'left');
     }
@@ -1687,8 +1714,13 @@ function calImage(full, Y, Mo, f){
   ctx.textAlign = 'left'; ctx.font = F(500, 16); var lx = M, ly2 = H - 16;
   var legs = [['#e9a27a', labels[0]], ['#8fa6e8', labels[1]], ['#6fd3ae', '같이 하는 일정']];
   if(Object.keys(data.byDay).some(function(k){ return k.indexOf(Y + '-' + (Mo + 1) + '-') === 0 && data.byDay[k].some(function(e){ return e.cup; }); })) legs.push(['#e0457b', '대회']);
+  [['외', '#4f9be8', '외부 일정'], ['타', '#111111', '다른 대학 경기']].forEach(function(p){
+    if(Object.keys(data.byDay).some(function(k){ return k.indexOf(Y + '-' + (Mo + 1) + '-') === 0 && data.byDay[k].some(function(e){ return e.kind === p[0]; }); })) legs.push([p[1], p[2]]);
+  });
   legs.forEach(function(p){
-    ctx.fillStyle = p[0]; ctx.fillRect(lx, ly2 - 12, 14, 14); ctx.fillStyle = '#dfe4f5'; ctx.fillText(p[1], lx + 20, ly2); lx += ctx.measureText(p[1]).width + 46;
+    ctx.fillStyle = p[0]; ctx.fillRect(lx, ly2 - 12, 14, 14);
+    if(p[0] === '#111111'){ ctx.strokeStyle = '#dfe4f5'; ctx.lineWidth = 1; ctx.strokeRect(lx + .5, ly2 - 11.5, 13, 13); } // 검정 칸은 테두리로 보이게
+    ctx.fillStyle = '#dfe4f5'; ctx.fillText(p[1], lx + 20, ly2); lx += ctx.measureText(p[1]).width + 46;
   });
   var label = Y + '년 ' + (Mo + 1) + '월 · ' + (f === 'all' ? '전체' : labels[+f]);
   var name = '일정_' + Y + '-' + String(Mo + 1).padStart(2, '0') + '_' + (f === 'all' ? '전체' : labels[+f]) + '.png';
@@ -1737,7 +1769,7 @@ function renderSchedule(sched, memo){
       var key = it.y + '/' + it.date.replace(/\(.*$/, '');
       if(!day || key !== dayKey){ newDay(it); dayKey = key; }
     } else if(!day){ newDay(it); dayKey = null; }
-    var text = it.date ? it.text : line, tm = it.time || '';
+    var text = it.text, tm = it.time || '';
     if(!text.trim()) return; // "11/9" 처럼 날짜만 적은 줄
     if(!tm){ // 아래 줄 맨 앞의 시간도 시간 칸으로 ("21:00 이우연 야방")
       var t2 = text.match(/^\s*(\d{1,2}:\d{2}|오전\s*\d{1,2}시|오후\s*\d{1,2}시)\s+(.*)$/);
