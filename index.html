@@ -109,9 +109,14 @@ body.pg-grad #schedBtn,body.pg-grad #linkBtn,body.pg-grad #cupBtn,body.pg-grad #
 .cup-notes li::before{content:"※ "}
 .cup-list{margin-top:14px}
 .cup-list .li2{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:16px;word-break:keep-all}
-.cup-list .li2 .dd{width:150px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+.cup-list .li2 .dd{width:150px;color:var(--muted);flex:none;font-variant-numeric:tabular-nums;white-space:pre-line}
 .cup-list .li2 .tg{width:10px;height:10px;border-radius:3px;flex:none}
 .cup-list .li2.past{opacity:.5}
+.cup-list .li2 .bx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cup-list .li2 .ti{font-weight:700;color:var(--ink)}
+.cup-list .li2 .sb{color:var(--muted)}
+.cup-cal .ev .vs{background:var(--panel-2);color:var(--ink);font-size:16px;font-weight:700;padding:4px 2px;line-height:1.3}
+.cup-caltg{display:none}
 .cup-lines{margin:0;padding:0;list-style:none}
 .cup-lines li{padding:11px 12px;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;margin-bottom:8px;font-size:16px;line-height:1.45;word-break:keep-all}
 .cup-lines li.gap{border:0;background:none;padding:2px;margin:0}
@@ -212,10 +217,15 @@ body.pg-grad #schedBtn,body.pg-grad #linkBtn,body.pg-grad #cupBtn,body.pg-grad #
 .cup-empty{color:var(--muted);text-align:center;padding:20px 0;font-size:16px}
 @media(max-width:520px){
   .cupbox{padding:10px}
-  .cup-cal{min-width:760px}.cup-swipe{display:block}
+  .cup-cal{min-width:760px}
+  .cup-calw{display:none}.cup-calw.open{display:block}.cup-swipe.open{display:block}
+  .cup-caltg{display:block;width:100%;margin:0 0 10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font-size:16px;font-weight:700}
+  .cup-list{margin-top:4px}
+  .cup-list .li2{align-items:flex-start;gap:8px;padding:12px 2px}
+  .cup-list .li2 .tg{margin-top:7px}
   .cup-maps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cup-rtop{grid-template-columns:repeat(3,minmax(0,1fr))}.cup-rtop div{font-size:16px;min-height:64px;padding:10px 6px}
-  .cup-list .li2 .dd{width:140px}
+  .cup-list .li2 .dd{width:84px}
 }
 .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .vitem{display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink)}
@@ -2072,6 +2082,11 @@ function cupDate(s){ var p = s.split('-'); return new Date(+p[0], p[1] - 1, +p[2
 function cupKey(d){ return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
 function cupTime(t){ if(!t) return ''; var h = +t.slice(0, 2), mi = +t.slice(3); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (mi ? ' ' + mi + '분' : ''); }
 function cupToday(){ var n = new Date(Date.now() + (9 * 60 + new Date().getTimezoneOffset()) * 60000); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+// '[소병대🆚와플대] 와일드카드전 8강 A' → 제목 '와일드카드전 8강 A' + 대진 '소병대🆚와플대' (대진은 제목 아래에 따로 표시)
+function cupSplit(text){
+  var m = String(text || '').match(/\[([^\]]+)\]/);
+  return m ? {title: (text.replace(m[0], ' ').replace(/\s+/g, ' ').trim() || m[1]), vs: m[1].trim()} : {title: text, vs: ''};
+}
 function cupDay(d){ return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'[d.getDay()] + ')'; }
 function renderCup(cup){
   var ok = !!(cup && ((cup.events || []).length || (cup.teams || []).length || cup.book || (cup.secs || []).some(function(s){ return (s.lines || []).some(Boolean); })));
@@ -2088,7 +2103,8 @@ function renderCup(cup){
   if(nx){
     var on = nx.s <= today;
     nb.innerHTML = ''; nb.appendChild(el('b', null, on ? '오늘' : '다음 일정'));
-    nb.appendChild(document.createTextNode((on ? '' : cupDay(nx.s) + ' ') + (nx.t ? cupTime(nx.t) + ' · ' : '') + nx.text + (nx.place ? ' · ' + nx.place : '')));
+    var ns = cupSplit(nx.text);
+    nb.appendChild(document.createTextNode((on ? '' : cupDay(nx.s) + ' ') + (nx.t ? cupTime(nx.t) + ' · ' : '') + ns.title + (ns.vs ? ' · ' + ns.vs : '') + (nx.place ? ' · ' + nx.place : '')));
   }
   var tabs = [];
   if(evs.length || (cup.notes || []).length) tabs.push('일정');
@@ -2119,21 +2135,31 @@ function renderCup(cup){
     body.appendChild(ul);
   }
 }
+var CUP_CALOPEN = false;
 function cupSchedule(body, evs, notes, today){
   if(evs.length){
     var by = {};
     evs.forEach(function(e){ for(var d = new Date(e.s); d <= e.e; d.setDate(d.getDate() + 1)) (by[cupKey(d)] = by[cupKey(d)] || []).push(e); });
     var a = new Date(Math.min.apply(null, evs.map(function(e){ return e.s; }))), b = new Date(Math.max.apply(null, evs.map(function(e){ return e.e; })));
     a.setDate(a.getDate() - a.getDay()); b.setDate(b.getDate() + 6 - b.getDay()); // 일요일 ~ 토요일
-    body.appendChild(el('div', 'cup-swipe', '← 옆으로 밀어서 보세요 →'));
-    var wrap = el('div', 'cup-calw'), cal = el('div', 'cup-cal');
+    // 폰: 달력은 접어 두고 아래 목록으로 봐요 (달력 보기를 누르면 펼침)
+    var tg0 = el('button', 'cup-caltg', CUP_CALOPEN ? '달력 접기 ▴' : '📅 달력으로 보기 ▾'); tg0.type = 'button';
+    body.appendChild(tg0);
+    body.appendChild(el('div', 'cup-swipe' + (CUP_CALOPEN ? ' open' : ''), '← 옆으로 밀어서 보세요 →'));
+    var wrap = el('div', 'cup-calw' + (CUP_CALOPEN ? ' open' : '')), cal = el('div', 'cup-cal');
+    tg0.addEventListener('click', function(){
+      CUP_CALOPEN = !CUP_CALOPEN;
+      wrap.classList.toggle('open', CUP_CALOPEN); body.querySelector('.cup-swipe').classList.toggle('open', CUP_CALOPEN);
+      tg0.textContent = CUP_CALOPEN ? '달력 접기 ▴' : '📅 달력으로 보기 ▾';
+    });
     '일월화수목금토'.split('').forEach(function(w, i){ cal.appendChild(el('div', 'hd' + (i === 6 ? ' sat' : i === 0 ? ' sun' : ''), w)); });
     for(var d = new Date(a); d <= b; d.setDate(d.getDate() + 1)){
       var k = cupKey(d), w = d.getDay(), c = el('div', 'cc2' + (k === cupKey(today) ? ' today' : d < today ? ' past' : ''));
       c.appendChild(el('div', 'd' + (w === 6 ? ' sat' : w === 0 ? ' sun' : ''), (d.getMonth() + 1) + '/' + d.getDate()));
       (by[k] || []).forEach(function(e){
-        var v = el('div', 'ev' + (/결승/.test(e.text) ? ' final' : '')), t = el('div', 't', e.text);
+        var sp = cupSplit(e.text), v = el('div', 'ev' + (/결승/.test(e.text) ? ' final' : '')), t = el('div', 't', sp.title);
         t.style.background = cupColor(e.text); v.appendChild(t);
+        if(sp.vs) v.appendChild(el('div', 'vs', sp.vs)); // 대진: 제목 아래
         if(e.t) v.appendChild(el('div', 'tm' + (+e.t.slice(0, 2) >= 22 ? ' late' : ''), cupTime(e.t)));
         if(e.place) v.appendChild(el('div', 'pl', e.place));
         c.appendChild(v);
@@ -2147,9 +2173,13 @@ function cupSchedule(body, evs, notes, today){
     var L = el('div', 'cup-list');
     evs.forEach(function(e){
       var r = el('div', 'li2' + (e.e < today ? ' past' : ''));
-      r.appendChild(el('span', 'dd', cupDay(e.s) + (e.e > e.s ? '~' + (e.e.getMonth() + 1) + '/' + e.e.getDate() : '')));
+      r.appendChild(el('span', 'dd', cupDay(e.s) + (e.e > e.s ? '\n~' + (e.e.getMonth() + 1) + '/' + e.e.getDate() : ''))); // 기간은 두 줄로
       var tg = el('span', 'tg'); tg.style.background = cupColor(e.text); r.appendChild(tg);
-      r.appendChild(el('span', null, (e.t ? cupTime(e.t) + ' · ' : '') + e.text + (e.place ? ' · ' + e.place : '')));
+      var sp = cupSplit(e.text), bx = el('span', 'bx');
+      bx.appendChild(el('span', 'ti', sp.title));
+      var sub = [e.t ? cupTime(e.t) : '', sp.vs, e.place || ''].filter(Boolean).join(' · ');
+      if(sub) bx.appendChild(el('span', 'sb', sub));
+      r.appendChild(bx);
       L.appendChild(r);
     });
     body.appendChild(L);
