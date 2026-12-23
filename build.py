@@ -394,7 +394,20 @@ def video_author(vid):
 
 WATCH_TITLES = {}  # 라이브 확인 때 읽은 영상 페이지의 제목 (방제)
 WATCH_ENDED = {}
+WATCH_OWNER = {}  # 영상을 올린 채널 ID (방송 기록용)
+WATCH_TIMES = {}  # 영상 페이지의 실제 방송 시작·종료 시각 (방송 기록용)
 WATCH_LIVE = {}  # 영상 페이지가 '지금 방송 중'이라고 분명히 말한 영상  # 영상 페이지가 끝난/예정 방송이라고 한 영상 (라이브 탭 LIVE 표시가 늦게 지워질 때 거르기)
+
+
+def watch_times(seg):
+    """liveBroadcastDetails 안의 startTimestamp·endTimestamp → (시작, 종료) datetime (없으면 None)"""
+    def ts(k):
+        m = re.search(r'"%s":"([^"]+)"' % k, seg)
+        try:
+            return datetime.fromisoformat(m.group(1).replace("Z", "+00:00")).astimezone(KST) if m else None
+        except Exception:
+            return None
+    return ts("startTimestamp"), ts("endTimestamp")
 
 
 def watch_title(page):
@@ -443,6 +456,7 @@ def video_owner(vid):
         m = re.search(r'"liveBroadcastDetails":\{([^{}]*)\}', page)
         if m:
             seg = m.group(1)
+            WATCH_TIMES[vid] = watch_times(seg)  # 방송 기록용 실제 시작·종료 시각
             WATCH_ENDED[vid] = ('"isLiveNow":false' in seg) or ('"endTimestamp"' in seg)
             WATCH_LIVE[vid] = ('"isLiveNow":true' in seg) and ('"endTimestamp"' not in seg)
         elif '"isUpcoming":true' in page:
@@ -452,6 +466,8 @@ def video_owner(vid):
     m = (re.search(r'<meta itemprop="channelId" content="(UC[\w-]{22})"', page)
          or re.search(r'"videoDetails":\{"videoId":"%s".{0,3000}?"channelId":"(UC[\w-]{22})"' % re.escape(vid), page, re.S)
          or re.search(r'"externalChannelId":"(UC[\w-]{22})"', page))
+    if m:
+        WATCH_OWNER[vid] = m.group(1)
     return m.group(1) if m else None
 
 
@@ -2008,6 +2024,375 @@ def load_prev():
     return max(found, key=lambda d: str(d.get("updated", ""))) if found else {}
 
 
+# ════════ 방송 기록 (크루 멤버 유튜브 라이브 · 유튜브가 꺼져 있고 펀네이션만 켠 방송) ════════
+# 기록은 '방송 기록' 비밀 Gist에 (이번 달 파일 + 분기 파일). 영상 주소는 Gist에만 적고 사이트 데이터에는 넣지 않음.
+# Gist는 BC_GIST_TOKEN(gist 쓰기 권한만 있는 토큰)으로 내 gist 중 이름에 '이번달 방송기록'이 들어간 파일이 있는 것을 찾아 씀.
+BC_COUNT_FROM = "2026-12-24T02:00:00+09:00"   # 이 시각부터 켠 방송만 자동 기록으로 횟수를 셈 (그 전 횟수는 일정에 적은 월 방송 체크)
+BC_GAP_MIN = 15                                 # 확인 간격이 이보다 길면 '확인 공백'으로 적고 놓친 방송을 다시 찾음
+BC_CUT = timedelta(hours=2)                     # 새벽 2시 전에 켠 방송은 전날 방송
+BC_STATS = {"start": 0, "end": 0, "catch": 0, "write": "", "err": ""}
+BC_LINE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})\([^)]*\)\s+(\d{1,2}):(\d{2})~\s*(약\s*)?(?:(\d{1,2}):(\d{2})\s+(약\s*)?((?:\d+시간)?\s*(?:\d+분)?)|방송\s*중)\s*\[(유|펀)\]\s?(.*)$")
+BC_HEAD_RE = re.compile(r"^■\s*(.+?)\s*(?:\(([^)]*)\))?\s*$")
+BC_MONTH_RE = re.compile(r"^(\d{4})년\s*(\d{1,2})월\s*$")
+BC_ALIAS_RE = re.compile(r"^같은\s*사람\s*[:：]\s*(.+?)\s*=\s*(.+?)\s*$")
+YTU_RE = re.compile(r"https?://(?:youtu\.be/|(?:www\.)?youtube\.com/watch\?v=)([\w-]{11})")
+
+
+def bc_base(name):
+    return re.sub(r"[\[\(【][^\]\)】]*[\]\)】]", "", name or "").strip()
+
+
+def bc_day(dt):
+    d = (dt - BC_CUT).astimezone(KST)
+    return d
+
+
+def bc_hm(minutes):
+    h, m = divmod(max(0, int(round(minutes))), 60)
+    return ("%d시간" % h + (" %d분" % m if m else "")) if h else "%d분" % m
+
+
+def bc_line(s, e, title, src, vid="", approx=False):
+    d = bc_day(s)
+    head = "%d/%d(%s) %02d:%02d~" % (d.month, d.day, "월화수목금토일"[d.weekday()], s.astimezone(KST).hour, s.astimezone(KST).minute)
+    t = re.sub(r"\s+", " ", title or "").strip() or "(제목 없음)"
+    tail = (" https://youtu.be/" + vid) if vid else ""
+    if e is None:
+        return head + " 방송 중 [%s] %s%s" % ("유" if src == "yt" else "펀", t, tail)
+    a = "약 " if approx else ""
+    ek = e.astimezone(KST)
+    return head + "%s%02d:%02d %s%s [%s] %s%s" % (a, ek.hour, ek.minute, a, bc_hm((e - s).total_seconds() / 60),
+                                                 "유" if src == "yt" else "펀", t, tail)
+
+
+def gh_api(method, path, token, body=None):
+    req = urllib.request.Request("https://api.github.com" + path, method=method,
+                                 data=json.dumps(body).encode("utf-8") if body is not None else None,
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "MB_live",
+                                          "Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        return json.loads(r.read().decode("utf-8") or "null")
+
+
+def bc_find_gist(token):
+    """내 gist 중 '이번달 방송기록' 파일이 있는 것 → (gist id, {파일 이름: 내용})"""
+    for page in range(1, 6):
+        lst = gh_api("GET", "/gists?per_page=100&page=%d" % page, token) or []
+        for g in lst:
+            if any("이번달" in n and "방송" in n for n in (g.get("files") or {})):
+                full = gh_api("GET", "/gists/" + g["id"], token)
+                files = {}
+                for n, f in (full.get("files") or {}).items():
+                    body = f.get("content") or ""
+                    if f.get("truncated") and f.get("raw_url"):
+                        with urllib.request.urlopen(f["raw_url"], timeout=20) as r:
+                            body = r.read().decode("utf-8-sig")
+                    files[n] = body.lstrip("\ufeff")
+                return g["id"], files
+        if len(lst) < 100:
+            break
+    return None, None
+
+
+def bc_parse(files):
+    """Gist 파일 전부 → 사이트용 기록 [{n, s, e, t, src, ap}] (영상 주소는 뺌) + 진행 중 줄 + 채널→이름"""
+    alias, segs, chmap = {}, [], {}
+    for body in files.values():
+        for ln in body.splitlines():
+            m = BC_ALIAS_RE.match(ln.strip())
+            if m:
+                alias[m.group(1).strip()] = m.group(2).strip()
+    for name in sorted(files):
+        y = mo = None
+        who = None
+        for ln in files[name].splitlines():
+            t = ln.strip()
+            m = BC_MONTH_RE.match(t)
+            if m:
+                y, mo = int(m.group(1)), int(m.group(2))
+                continue
+            m = BC_HEAD_RE.match(t)
+            if m and t.startswith("■"):
+                who = alias.get(m.group(1).strip(), m.group(1).strip())
+                for ch in re.findall(r"UC[\w-]{22}", m.group(2) or ""):
+                    chmap[ch] = who
+                continue
+            m = BC_LINE_RE.match(t)
+            if not (m and who and y):
+                continue
+            M, D, sh, sm = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+            yy = y - 1 if (M == 12 and mo == 1) else y
+            try:
+                s = datetime(yy, M, D, sh, sm, tzinfo=KST)
+            except ValueError:
+                continue
+            if sh < 2:
+                s += timedelta(days=1)  # 새벽 2시 전에 켠 방송: 날짜는 전날로 적혀 있음
+            if m.group(6) is None:
+                continue  # 아직 방송 중인 줄
+            dur = m.group(9) or ""
+            hh = re.search(r"(\d+)시간", dur)
+            mm = re.search(r"(\d+)분", dur)
+            mins = (int(hh.group(1)) * 60 if hh else 0) + (int(mm.group(1)) if mm else 0)
+            if not (hh or mm):
+                eh, em = int(m.group(6)), int(m.group(7))
+                mins = (eh * 60 + em - sh * 60 - sm) % 1440
+            e = s + timedelta(minutes=mins)
+            title = re.sub(r"\s*https?://\S+", "", m.group(11) or "").strip()  # 주소는 사이트로 안 보냄 (제목 속 주소도)
+            segs.append({"n": who, "s": s.isoformat(timespec="minutes"), "e": e.isoformat(timespec="minutes"),
+                         "t": title, "src": "fun" if m.group(10) == "펀" else "yt",
+                         "ap": 1 if (m.group(5) or m.group(8)) else 0})
+    segs.sort(key=lambda x: x["s"])
+    return segs, chmap, alias
+
+
+def bc_now_file(files):
+    for n in files:
+        if "이번달" in n and "방송" in n:
+            return n
+    return None
+
+
+def bc_rollover(files, now):
+    """이번달 파일에 지난달 기록이 있으면 분기 파일로 옮김. 바뀌었으면 True"""
+    nf = bc_now_file(files)
+    lines = files[nf].splitlines()
+    d = bc_day(now)
+    cur = "%d년 %d월" % (d.year, d.month)
+    head, blocks, curb = [], [], None
+    for ln in lines:
+        m = BC_MONTH_RE.match(ln.strip())
+        if m:
+            curb = [ln.strip(), []]
+            blocks.append(curb)
+        elif curb is None:
+            head.append(ln)
+        else:
+            curb[1].append(ln)
+    changed = False
+    keep = []
+    for title, body in blocks:
+        if title == cur:
+            keep.append((title, body))
+            continue
+        y, mo = map(int, BC_MONTH_RE.match(title).groups())
+        q = (mo - 1) // 3 + 1
+        qn = next((n for n in files if ("%d년" % y) in n and ("%d분기" % q) in n), None) or "90_%d년 %d분기" % (y, q)
+        old = files.get(qn, "# %s — 방송 기록\n" % qn.split("_", 1)[-1])
+        files[qn] = old.rstrip("\n") + "\n\n" + title + "\n" + "\n".join(body).rstrip("\n") + "\n"
+        changed = True
+    if not any(t == cur for t, _ in keep):
+        keep.append((cur, [""]))
+        changed = True
+    if changed:
+        out = list(head)
+        while out and not out[-1].strip():
+            out.pop()
+        for t, body in keep:
+            out += ["", t] + body
+        files[nf] = "\n".join(out).rstrip("\n") + "\n"
+    return changed
+
+
+def bc_put(files, who, ch, line, find=None):
+    """이번달 파일의 이번 달 칸에서 그 멤버 칸에 줄 넣기 (find가 있으면 그 줄을 바꿈)"""
+    nf = bc_now_file(files)
+    lines = files[nf].splitlines()
+    if find:
+        for i, ln in enumerate(lines):
+            if find(ln):
+                lines[i] = line
+                files[nf] = "\n".join(lines).rstrip("\n") + "\n"
+                return True
+        for n in sorted(files):  # 달이 바뀌어 분기 파일로 옮겨진 줄
+            if n == nf:
+                continue
+            ls = files[n].splitlines()
+            for i, ln in enumerate(ls):
+                if find(ln):
+                    ls[i] = line
+                    files[n] = "\n".join(ls).rstrip("\n") + "\n"
+                    return True
+    start = max((i for i, ln in enumerate(lines) if BC_MONTH_RE.match(ln.strip())), default=len(lines) - 1)
+    end = len(lines)
+    sec = None
+    for i in range(start + 1, end):
+        m = BC_HEAD_RE.match(lines[i].strip())
+        if m and lines[i].strip().startswith("■"):
+            nm, chs = m.group(1).strip(), re.findall(r"UC[\w-]{22}", m.group(2) or "")
+            if (ch and ch in chs) or nm == who:
+                sec = i
+                if ch and ch not in chs:  # 새 채널이면 칸 제목에 채널 덧붙임
+                    lines[i] = "■ %s (%s)" % (nm, ", ".join(chs + [ch]))
+                break
+    if sec is None:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ["", "■ %s (%s)" % (who, ch or "채널 모름"), line, ""]
+    else:
+        j = sec + 1
+        while j < len(lines) and lines[j].strip() and not lines[j].strip().startswith("■") and not BC_MONTH_RE.match(lines[j].strip()):
+            j += 1
+        lines.insert(j, line)
+    files[nf] = "\n".join(lines).rstrip("\n") + "\n"
+    return True
+
+
+def bc_watch(vid):
+    """영상 페이지 → (채널 ID, 시작, 종료, 제목, 읽음 여부)"""
+    page = get("https://www.youtube.com/watch?v=" + vid, timeout=15)
+    if not page:
+        return None, None, None, "", False
+    ch = re.search(r'<meta itemprop="channelId" content="(UC[\w-]{22})"', page) or re.search(r'"externalChannelId":"(UC[\w-]{22})"', page)
+    lb = re.search(r'"liveBroadcastDetails":\{([^{}]*)\}', page)
+    s, e = watch_times(lb.group(1)) if lb else (None, None)
+    return (ch.group(1) if ch else None), s, e, watch_title(page), True
+
+
+def bc_rss(ch):
+    page = get("https://www.youtube.com/feeds/videos.xml?channel_id=" + ch, timeout=15) or ""
+    out = []
+    for m in re.finditer(r"<yt:videoId>([\w-]{11})</yt:videoId>.*?<published>([^<]+)</published>", page, re.S):
+        try:
+            out.append((m.group(1), datetime.fromisoformat(m.group(2).replace("Z", "+00:00"))))
+        except Exception:
+            pass
+    return out
+
+
+def bc_update(crew, prev_data, now):
+    """방송 기록 갱신 → (사이트용 data['bc'], data['bcLive'], data['bcCheck'])"""
+    token = os.environ.get("BC_GIST_TOKEN", "").strip()
+    keep = (prev_data.get("bc"), prev_data.get("bcLive") or {}, prev_data.get("bcCheck"))
+    if not token:
+        BC_STATS["err"] = "BC_GIST_TOKEN 없음"
+        return keep
+    try:
+        gid, files = bc_find_gist(token)
+    except Exception as e:
+        BC_STATS["err"] = "Gist 읽기 실패 (%s)" % type(e).__name__
+        return keep
+    if not gid:
+        BC_STATS["err"] = "'이번달 방송기록' 파일이 있는 Gist를 못 찾음"
+        return keep
+    orig = dict(files)
+    bc_rollover(files, now)
+    segs, chmap, alias = bc_parse(files)
+    state = dict(prev_data.get("bcLive") or {})
+    last = None
+    try:
+        last = datetime.fromisoformat(prev_data.get("bcCheck")) if prev_data.get("bcCheck") else None
+    except Exception:
+        pass
+    gap = last is None or (now - last) > timedelta(minutes=BC_GAP_MIN)
+    names = {}
+    for r in crew:
+        b = bc_base(r.get("name"))
+        names[alias.get(b, b)] = r
+    known = set(YTU_RE.findall("\n".join(files.values())))
+    # 1) 방송 끝남 / 계속 중
+    for who, st in list(state.items()):
+        r = names.get(who)
+        live_vid = r and r.get("on") and r.get("video")
+        if st.get("src") == "yt":
+            if live_vid == st.get("vid"):
+                st["last"] = now.isoformat()
+                continue
+            ch, s, e, _, ok = bc_watch(st["vid"])
+            s0 = datetime.fromisoformat(st["s"])
+            if e is None:
+                if not ok and st.get("tries", 0) < 2:  # 영상 페이지를 못 읽음 → 다음 실행에 다시
+                    st["tries"] = st.get("tries", 0) + 1
+                    continue
+                e, ap = datetime.fromisoformat(st["last"]), True  # 비공개·삭제·12시간 넘어 다시보기 없음 → 마지막으로 본 시각
+            else:
+                ap = False
+            s = s or s0
+            line = bc_line(s, e, st.get("t"), "yt", st["vid"], ap)
+            bc_put(files, who, st.get("ch"), line, find=lambda ln, v=st["vid"]: ("youtu.be/" + v) in ln)
+            BC_STATS["end"] += 1
+            del state[who]
+        else:  # 펀네이션만
+            if r and r.get("fun") and not r.get("on"):
+                st["last"] = now.isoformat()
+                continue
+            s0, e = datetime.fromisoformat(st["s"]), datetime.fromisoformat(st["last"])
+            ap = gap
+            line = bc_line(s0, e, st.get("t"), "fun", "", ap)
+            pre = bc_line(s0, None, st.get("t"), "fun")
+            bc_put(files, who, "", line, find=lambda ln, p=pre: ln.strip() == p.strip())
+            BC_STATS["end"] += 1
+            del state[who]
+    # 1-1) 기록 중 표시가 남아 있는데 기억(bcLive)이 없는 유튜브 방송 → 영상 페이지에 종료 시각이 있으면 마무리
+    live_vids = {r.get("video") for r in names.values() if r.get("on")} | {st.get("vid") for st in state.values()}
+    for n in list(files):
+        for ln in files[n].splitlines():
+            if "방송 중 [유]" not in ln:
+                continue
+            v = YTU_RE.search(ln)
+            if not v or v.group(1) in live_vids:
+                continue
+            ch, s, e, _, ok = bc_watch(v.group(1))
+            if s and e:
+                t = re.sub(r"\s*https?://\S+$", "", ln.split("[유]", 1)[1]).strip()
+                bc_put(files, "", ch, bc_line(s, e, t, "yt", v.group(1)), find=lambda l, x=ln: l == x)
+                BC_STATS["end"] += 1
+    # 2) 새로 켠 방송
+    for who, r in names.items():
+        if who in state:
+            continue
+        if r.get("on") and r.get("video"):
+            vid = r["video"]
+            ch, s, title = WATCH_OWNER.get(vid), (WATCH_TIMES.get(vid) or (None, None))[0], ""
+            if not (ch and s):  # 라이브 확인 때 영상 페이지를 못 읽었으면 여기서 읽음
+                c2, s2, _, title, _ = bc_watch(vid)
+                ch, s = ch or c2, s or s2
+            s = s or now
+            ch = ch or ""
+            title = r.get("live_title") or title
+            state[who] = {"src": "yt", "vid": vid, "ch": ch, "s": s.isoformat(), "t": title, "last": now.isoformat()}
+            if vid not in known:
+                bc_put(files, who, ch, bc_line(s, None, title, "yt", vid))
+                known.add(vid)
+            BC_STATS["start"] += 1
+        elif r.get("fun"):
+            title = r.get("live_title") or ""
+            state[who] = {"src": "fun", "s": now.isoformat(), "t": title, "last": now.isoformat()}
+            bc_put(files, who, "", bc_line(now, None, title, "fun"))
+            BC_STATS["start"] += 1
+    # 3) 확인이 비었던 동안 켜고 끈 방송 찾기 (채널 RSS의 최근 영상 → 영상 페이지의 실제 시각)
+    if gap:
+        since = last - timedelta(minutes=10) if last else max(
+            (datetime.fromisoformat(x["e"]) for x in segs), default=now - timedelta(days=2))
+        if last:
+            lk, nk = last.astimezone(KST), now.astimezone(KST)
+            gl = "확인 공백: %d/%d %02d:%02d~%d/%d %02d:%02d" % (lk.month, lk.day, lk.hour, lk.minute, nk.month, nk.day, nk.hour, nk.minute)
+            nf = bc_now_file(files)
+            files[nf] = files[nf].rstrip("\n") + "\n" + gl + "\n"
+        live_now = {st.get("vid") for st in state.values()}
+        for ch, who in chmap.items():
+            for vid, pub in bc_rss(ch):
+                if pub < since - timedelta(hours=1) or vid in known or vid in live_now:
+                    continue
+                c2, s, e, title, ok = bc_watch(vid)
+                if not (s and e) or s < since:
+                    continue
+                bc_put(files, who, c2 or ch, bc_line(s, e, title, "yt", vid))
+                known.add(vid)
+                BC_STATS["catch"] += 1
+    # 4) 바뀐 파일만 Gist에 저장
+    changed = {n: {"content": c} for n, c in files.items() if orig.get(n) != c}
+    if changed:
+        try:
+            gh_api("PATCH", "/gists/" + gid, token, {"files": changed})
+            BC_STATS["write"] = "파일 %d개 저장" % len(changed)
+        except Exception as e:
+            BC_STATS["err"] = "Gist 저장 실패 (%s)" % type(e).__name__
+            return keep[0], state, now.isoformat()
+    segs, _, _ = bc_parse(files)
+    return {"segs": segs, "countFrom": BC_COUNT_FROM}, state, now.isoformat()
+
+
 def main():
     text = os.environ.get("MEMBER_LIST", "").strip()
     if text.startswith("http"):  # 비밀 Gist 주소면 그 안의 목록을 가져옴
@@ -2165,6 +2550,11 @@ def main():
             i += n
         out_pages.append(gs)
     out_groups = out_pages[0]
+    try:  # 방송 기록 (엠비크루 페이지 멤버만) — 무슨 오류가 나도 라이브 결과는 그대로 올라가게
+        bc, bc_live, bc_check = bc_update([r for g in out_groups for r in g["members"]], prev_data, datetime.now(KST))
+    except Exception as e:
+        BC_STATS["err"] = "처리 오류 (%s)" % type(e).__name__
+        bc, bc_live, bc_check = prev_data.get("bc"), prev_data.get("bcLive") or {}, prev_data.get("bcCheck")
     prof = profile_files()
     nprof = 0
     for k in range(1, len(out_pages)):  # 마범대(계열사) 페이지 멤버만
@@ -2190,6 +2580,9 @@ def main():
         "vod": vod,
         "cup": cup,  # 마범대 화면 '대회' 버튼 (대회 모음 Gist + 저장소 maps 폴더)
         "links": links,  # 마범대 화면 '링크' 버튼: 적은 순서 그대로  # 크루 다시보기: 목록에 적은 순서 그대로 (화면에서 최신 시즌·회차가 앞으로)
+        "bc": bc,  # 방송 기록 (날짜·제목·시간만, 영상 주소 없음)
+        "bcLive": bc_live,  # 방송 기록: 지금 기록 중인 방송 (다음 실행에서 끝난 걸 알아차리는 데 씀)
+        "bcCheck": bc_check,  # 방송 기록: 마지막으로 확인한 시각 (확인 공백 판단)
         "soopOff": [k for k in ("live", "title", "posts", "pics") if not SOOP_ON[k]],  # 꺼진 숲 기능 (화면 안내 문구용)
         "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "schedSrc": sched_src,
@@ -2243,6 +2636,7 @@ def main():
     print("채널 페이지 읽기 %(info_ok)d/%(info_all)d, 라이브 페이지 읽기 %(live_ok)d/%(live_all)d, "
           "방송 중 %(on)d, 다른 채널 방송 제외 %(other)d, 라이브 탭 없는 채널 %(notab)d, 로봇 확인 화면 %(bot)d" % STATS)
     print("숲 확인 %(ok)d/%(all)d, 숲 방송 중 %(on)d" % SOOP_STATS)
+    print("방송 기록: 시작 %(start)d, 끝 %(end)d, 놓친 방송 채움 %(catch)d %(write)s %(err)s" % BC_STATS)
     if FUN_STATS["all"]:
         print("펀네이션 확인 %(ok)d/%(all)d, 펀네이션 방송 중 %(on)d" % FUN_STATS)
     if links:
