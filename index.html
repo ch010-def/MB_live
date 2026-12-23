@@ -329,6 +329,8 @@ html.light .cup-rank .rs.wc{color:#5b3fd6}
 .bcrow{display:grid;grid-template-columns:minmax(64px,110px) 1fr 96px 44px;align-items:center;gap:10px;width:100%;padding:9px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;text-align:left;cursor:pointer}
 .bcrow:hover,.bcrow.sel{background:var(--panel);border-radius:8px}
 .bcrow.zero{color:var(--muted)}
+.bcrow.gone{opacity:.6}
+.bcgone{margin:14px 8px 4px;font-size:14px;font-weight:700;color:var(--muted)}
 .bcrow .nm{font-weight:700;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bcrow .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .bcrow .bar i{display:block;height:100%;border-radius:4px;background:#e0475e}
@@ -1423,7 +1425,7 @@ function bcCrewDays(){
   if(BC_CREW) return BC_CREW;
   BC_CREW = {};
   try{
-    var bd = calEvents(lastData).byDay;
+    var bd = calEvents(lastData, true).byDay;
     Object.keys(bd).forEach(function(k){
       if(bd[k].some(function(e){ return (e.g === '0' || e.g === 'a') && /MBCREW\s*시즌|시즌\s*\d+\s*-\s*\d+/i.test(e.text); })) BC_CREW[k] = 1;
     });
@@ -1520,17 +1522,25 @@ function bcRender(names){
   nav.appendChild(navt);
   nav.appendChild(nx);
   box.appendChild(nav);
-  var rows = names.map(function(n){
-    var L = (all[bcBase(n)] || []).filter(function(b){ return b.day.y === y && b.day.m === mo; });
+  var mkRow = function(n, key, gone){
+    var L = (all[key] || []).filter(function(b){ return b.day.y === y && b.day.m === mo; });
     var days = {}; L.forEach(function(b){ if(b.cnt === true) days[b.day.d] = 1; }); // 하루 1회: 그날 몇 번을 켜든 1회
-    return {n: n, L: L, min: L.reduce(function(a, b){ return a + b.min; }, 0), cnt: Object.keys(days).length + manual(n)};
-  }).sort(function(a, b){ return b.min - a.min; });
+    return {n: n, L: L, gone: gone, min: L.reduce(function(a, b){ return a + b.min; }, 0), cnt: Object.keys(days).length + manual(n)};
+  };
+  var byMin = function(a, b){ return b.min - a.min; };
+  var nowKeys = {}; names.forEach(function(n){ nowKeys[bcBase(n)] = 1; });
+  var rows = names.map(function(n){ return mkRow(n, bcBase(n), false); }).sort(byMin);
+  // 지난 멤버: 지금 목록에는 없지만 이 달에 방송 기록이 있는 사람 (기록은 Gist에 그대로 남아 있음)
+  var gone = Object.keys(all).filter(function(k){ return !nowKeys[k]; }).map(function(k){ return mkRow(k, k, true); })
+    .filter(function(r){ return r.L.length; }).sort(byMin);
+  rows = rows.concat(gone);
   var max = Math.max.apply(null, rows.map(function(r){ return r.min; }).concat([1]));
   if(!rows.some(function(r){ return r.min || r.cnt; })) box.appendChild(el('p', 'bcnone', '이 달에 기록된 방송이 없습니다.'));
   else {
     var list = el('div', 'bclist');
     rows.forEach(function(r){
-      var row = el('button', 'bcrow' + (BC_SEL === r.n ? ' sel' : '') + (r.min ? '' : ' zero')); row.type = 'button';
+      if(r.gone && r === gone[0]) list.appendChild(el('div', 'bcgone', '지난 멤버'));
+      var row = el('button', 'bcrow' + (BC_SEL === r.n ? ' sel' : '') + (r.min ? '' : ' zero') + (r.gone ? ' gone' : '')); row.type = 'button';
       row.appendChild(el('span', 'nm', r.n));
       var bar = el('span', 'bar'), fi = el('i'); fi.style.width = (r.min ? Math.max(2, r.min / max * 100) : 0) + '%'; bar.appendChild(fi); row.appendChild(bar);
       row.appendChild(el('span', 'tt', r.min ? bcDur(r.min) : '-'));
@@ -1689,7 +1699,22 @@ function cupMarker(full){
     return evs.some(function(e){ return day >= e.s && day <= e.e && tx.indexOf(e.t) >= 0; });
   };
 }
-function calEvents(full){
+// 자동 방송 기록 → 날짜별 방송한 멤버 {'2026-12-24': ['체리', …]} (자동 기록 시작일부터, 10분 이상 방송, 켠 순서)
+function bcDayNames(){
+  var out = {}, all = bcAll();
+  Object.keys(all).forEach(function(n){
+    if(/^엠비크루/.test(n)) return; // 엠비크루 공식 채널은 빼고 멤버 방송만
+    all[n].forEach(function(b){
+      if(b.cnt !== true) return;
+      var k = b.day.y + '-' + (b.day.m + 1) + '-' + b.day.d, L = out[k] || (out[k] = []);
+      var had = L.filter(function(x){ return x.n === n; })[0];
+      if(!had) L.push({n: n, s: b.s}); else if(b.s < had.s) had.s = b.s;
+    });
+  });
+  Object.keys(out).forEach(function(k){ out[k] = out[k].sort(function(a, b){ return a.s - b.s; }).map(function(x){ return x.n; }); });
+  return out;
+}
+function calEvents(full, noBc){
   var grps = [{label: full.title, sched: full.schedule || []}].concat((full.sub || []).map(function(s){ return {label: s.title || s.label, sched: s.schedule || []}; }));
   var byDay = {}, seen = {}, isCup = cupMarker(full);
   grps.slice(0, 2).forEach(function(g, gi){
@@ -1713,6 +1738,17 @@ function calEvents(full){
       }
     });
   });
+  // 자동 기록 시작일부터는 방송한 멤버 줄을 자동으로 (그날 직접 적은 '갠방 :' 줄은 자동 줄로 바꿈)
+  if(!noBc && full === lastData){
+    try{
+      var bd = bcDayNames();
+      Object.keys(bd).forEach(function(k){
+        var L = (byDay[k] || []).filter(function(e){ return !(e.solo && e.g === '0'); });
+        L.push({g: '0', time: '', text: '갠방 : ' + bd[k].join(' '), solo: true, auto: true, o: 99999, end: false, kind: '', cup: false});
+        byDay[k] = L;
+      });
+    }catch(e){}
+  }
   for(var k in byDay) byDay[k].sort(function(a, b){
     return (a.solo - b.solo) || ((a.time ? 0 : 1) - (b.time ? 0 : 1)) || (a.time && b.time ? tmin(a.time) - tmin(b.time) : 0) || (a.o - b.o); // 시간 있는 일정 먼저(시간순), 시간 미정은 아래로
   });
@@ -1865,7 +1901,7 @@ function renderCal(full){
     var r = el('div', 'srow' + (e.solo ? ' solo' : '') + (e.cup ? ' cuprow' : '') + kindCls(e, 'row'));
     r.appendChild(el('span', e.time ? 'st' : 'st no', e.time || '·'));
     var tx = el('span', 'tx'); tx.appendChild(calTag(e.g, grps));
-    if(e.solo){ tx.appendChild(document.createTextNode('갠방 ')); tx.appendChild(soloChips(e.text.replace(/^\s*갠방\s*[:：]\s*/, ''))); }
+    if(e.solo){ tx.appendChild(document.createTextNode('방송 ')); tx.appendChild(soloChips(e.text.replace(/^\s*갠방\s*[:：]\s*/, ''))); }
     else withLinks(tx, e.text);
     r.appendChild(tx); ul.appendChild(r);
   });
@@ -2075,7 +2111,7 @@ function renderSchedule(sched, memo){
     }
     var g = text.match(/^\s*갠방\s*[:：]\s*(.+)$/);
     if(g){
-      var row = el('div', 'ssolo'); row.appendChild(el('span', 'slb', '갠방'));
+      var row = el('div', 'ssolo'); row.appendChild(el('span', 'slb', '방송'));
       row.appendChild(soloChips(g[1])); day.appendChild(row);
       return;
     }
