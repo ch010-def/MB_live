@@ -2030,7 +2030,7 @@ def load_prev():
 BC_COUNT_FROM = "2026-12-24T02:00:00+09:00"   # 이 시각부터 켠 방송만 자동 기록으로 횟수를 셈 (그 전 횟수는 일정에 적은 월 방송 체크)
 BC_GAP_MIN = 15                                 # 확인 간격이 이보다 길면 '확인 공백'으로 적고 놓친 방송을 다시 찾음
 BC_CUT = timedelta(hours=2)                     # 새벽 2시 전에 켠 방송은 전날 방송
-BC_STATS = {"start": 0, "end": 0, "catch": 0, "write": "", "err": ""}
+BC_STATS = {"start": 0, "end": 0, "catch": 0, "fix": 0, "how": {}, "write": "", "err": "", "backup": ""}
 BC_LINE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})\([^)]*\)\s+(\d{1,2}):(\d{2})~\s*(약\s*)?(?:(\d{1,2}):(\d{2})\s+(약\s*)?((?:\d+시간)?\s*(?:\d+분)?)|방송\s*중)\s*\[(유|펀)\]\s?(.*)$")
 BC_HEAD_RE = re.compile(r"^■\s*(.+?)\s*(?:\(([^)]*)\))?\s*$")
 BC_MONTH_RE = re.compile(r"^(\d{4})년\s*(\d{1,2})월\s*$")
@@ -2249,6 +2249,35 @@ def bc_watch(vid):
     return (ch.group(1) if ch else None), s, e, watch_title(page), True
 
 
+def bc_live_start(vid, ch):
+    """방송 중인 영상의 실제 시작 시각 → (시각, 출처). 영상 정보 → 채널 RSS의 올린 시각 → '몇 분 전 시작' 글자 순"""
+    t = (WATCH_TIMES.get(vid) or (None, None))[0]
+    if t:
+        return t, "info"
+    page = get("https://www.youtube.com/watch?v=%s&hl=en" % vid, timeout=15) or ""
+    lb = re.search(r'"liveBroadcastDetails":\{([^{}]*)\}', page)
+    if lb:
+        t = watch_times(lb.group(1))[0]
+        if t:
+            return t, "info"
+    for k in ("startTimestamp", "publishDate", "uploadDate"):  # 페이지 다른 곳에 적힌 시작 시각
+        m = re.search(r'"%s":"(\d{4}-\d\d-\d\dT[^"]+)"' % k, page)
+        if m and k == "startTimestamp":
+            try:
+                return datetime.fromisoformat(m.group(1).replace("Z", "+00:00")).astimezone(KST), "info"
+            except Exception:
+                pass
+    if ch:
+        for v, pub in bc_rss(ch):
+            if v == vid and timedelta(0) <= datetime.now(timezone.utc) - pub <= timedelta(hours=36):
+                return pub.astimezone(KST), "rss"
+    m = re.search(r"Started streaming (\d+) (second|minute)s? ago", page)
+    if m:
+        n = int(m.group(1)) * (1 if m.group(2) == "second" else 60)
+        return datetime.now(KST) - timedelta(seconds=n), "ago"
+    return None, ""
+
+
 def bc_rss(ch):
     page = get("https://www.youtube.com/feeds/videos.xml?channel_id=" + ch, timeout=15) or ""
     out = []
@@ -2257,6 +2286,33 @@ def bc_rss(ch):
             out.append((m.group(1), datetime.fromisoformat(m.group(2).replace("Z", "+00:00"))))
         except Exception:
             pass
+    return out
+
+
+_BC_BACKUP = []
+
+
+def bc_backup():
+    """예비 확인(구글 Apps Script, 30분마다)의 최근 기록 {영상 ID: {...}} — BC_BACKUP_URL이 없거나 못 읽으면 {}"""
+    if _BC_BACKUP:
+        return _BC_BACKUP[0]
+    out = {}
+    url = os.environ.get("BC_BACKUP_URL", "").strip()
+    if url:
+        try:
+            page = get(url, timeout=30)
+            for x in (json.loads(page).get("lives") or []) if page else []:
+                def ts(v):
+                    try:
+                        return datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone(KST) if v else None
+                    except Exception:
+                        return None
+                out[x.get("vid")] = {"n": x.get("n") or "", "ch": x.get("ch") or "", "t": x.get("t") or "",
+                                     "s": ts(x.get("s")), "e": ts(x.get("e")), "last": ts(x.get("last")), "ap": bool(x.get("ap"))}
+            BC_STATS["backup"] = "예비 %d개" % len(out)
+        except Exception as e:
+            BC_STATS["backup"] = "예비 읽기 실패 (%s)" % type(e).__name__
+    _BC_BACKUP.append(out)
     return out
 
 
@@ -2297,6 +2353,14 @@ def bc_update(crew, prev_data, now):
         if st.get("src") == "yt":
             if live_vid == st.get("vid"):
                 st["last"] = now.isoformat()
+                if st.get("sx", "seen") == "seen" or "." in st.get("s", ""):  # 처음 본 시각으로 적어 둔 방송: 실제 시작 시각을 다시 찾아봄
+                    s1, how = bc_live_start(st["vid"], st.get("ch"))
+                    if s1 and s1 < datetime.fromisoformat(st["s"]):
+                        old = st["s"]
+                        st["s"], st["sx"] = s1.isoformat(), how
+                        bc_put(files, who, st.get("ch"), bc_line(s1, None, st.get("t"), "yt", st["vid"]),
+                               find=lambda ln, v=st["vid"]: ("youtu.be/" + v) in ln and "방송 중" in ln)
+                        BC_STATS["fix"] += 1
                 continue
             ch, s, e, _, ok = bc_watch(st["vid"])
             s0 = datetime.fromisoformat(st["s"])
@@ -2305,6 +2369,11 @@ def bc_update(crew, prev_data, now):
                     st["tries"] = st.get("tries", 0) + 1
                     continue
                 e, ap = datetime.fromisoformat(st["last"]), True  # 비공개·삭제·12시간 넘어 다시보기 없음 → 마지막으로 본 시각
+                b = bc_backup().get(st["vid"]) if gap else None  # 확인이 비었으면 예비 확인 기록으로 보충
+                if b and b["e"] and not b["ap"]:
+                    e, ap = b["e"], False
+                elif b and (b["last"] or b["e"]) and (b["last"] or b["e"]) > e:
+                    e = b["last"] or b["e"]
             else:
                 ap = False
             s = s or s0
@@ -2343,14 +2412,15 @@ def bc_update(crew, prev_data, now):
             continue
         if r.get("on") and r.get("video"):
             vid = r["video"]
-            ch, s, title = WATCH_OWNER.get(vid), (WATCH_TIMES.get(vid) or (None, None))[0], ""
-            if not (ch and s):  # 라이브 확인 때 영상 페이지를 못 읽었으면 여기서 읽음
-                c2, s2, _, title, _ = bc_watch(vid)
-                ch, s = ch or c2, s or s2
-            s = s or now
+            ch, title = WATCH_OWNER.get(vid), ""
+            if not ch:  # 라이브 확인 때 영상 페이지를 못 읽었으면 여기서 읽음
+                ch, _, _, title, _ = bc_watch(vid)
             ch = ch or ""
+            s, how = bc_live_start(vid, ch)
+            BC_STATS["how"][how or "seen"] = BC_STATS["how"].get(how or "seen", 0) + 1
+            s = s or now
             title = r.get("live_title") or title
-            state[who] = {"src": "yt", "vid": vid, "ch": ch, "s": s.isoformat(), "t": title, "last": now.isoformat()}
+            state[who] = {"src": "yt", "vid": vid, "ch": ch, "s": s.isoformat(), "t": title, "last": now.isoformat(), "sx": how or "seen"}
             if vid not in known:
                 bc_put(files, who, ch, bc_line(s, None, title, "yt", vid))
                 known.add(vid)
@@ -2364,11 +2434,6 @@ def bc_update(crew, prev_data, now):
     if gap:
         since = last - timedelta(minutes=10) if last else max(
             (datetime.fromisoformat(x["e"]) for x in segs), default=now - timedelta(days=2))
-        if last:
-            lk, nk = last.astimezone(KST), now.astimezone(KST)
-            gl = "확인 공백: %d/%d %02d:%02d~%d/%d %02d:%02d" % (lk.month, lk.day, lk.hour, lk.minute, nk.month, nk.day, nk.hour, nk.minute)
-            nf = bc_now_file(files)
-            files[nf] = files[nf].rstrip("\n") + "\n" + gl + "\n"
         live_now = {st.get("vid") for st in state.values()}
         for ch, who in chmap.items():
             for vid, pub in bc_rss(ch):
@@ -2380,6 +2445,24 @@ def bc_update(crew, prev_data, now):
                 bc_put(files, who, c2 or ch, bc_line(s, e, title, "yt", vid))
                 known.add(vid)
                 BC_STATS["catch"] += 1
+        # 예비 확인이 본 방송 중 아직 기록에 없는 것 (멈춘 동안 켜고 끄고 바로 비공개로 돌린 방송 등)
+        for vid, b in bc_backup().items():
+            if not vid or vid in known or vid in live_now or not b["s"] or b["s"] < since:
+                continue
+            e = b["e"] or b["last"]
+            if not e:
+                continue
+            who = alias.get(b["n"], b["n"]) or chmap.get(b["ch"], "")
+            if not who:
+                continue
+            bc_put(files, who, b["ch"], bc_line(b["s"], e, b["t"], "yt", vid, b["ap"] or not b["e"]))
+            known.add(vid)
+            BC_STATS["catch"] += 1
+        if last:  # 확인이 비었던 시간을 이번달 파일 맨 아래에 남김
+            lk, nk = last.astimezone(KST), now.astimezone(KST)
+            gl = "확인 공백: %d/%d %02d:%02d~%d/%d %02d:%02d" % (lk.month, lk.day, lk.hour, lk.minute, nk.month, nk.day, nk.hour, nk.minute)
+            nf = bc_now_file(files)
+            files[nf] = files[nf].rstrip("\n") + "\n\n" + gl + "\n"
     # 4) 바뀐 파일만 Gist에 저장
     changed = {n: {"content": c} for n, c in files.items() if orig.get(n) != c}
     if changed:
@@ -2636,7 +2719,9 @@ def main():
     print("채널 페이지 읽기 %(info_ok)d/%(info_all)d, 라이브 페이지 읽기 %(live_ok)d/%(live_all)d, "
           "방송 중 %(on)d, 다른 채널 방송 제외 %(other)d, 라이브 탭 없는 채널 %(notab)d, 로봇 확인 화면 %(bot)d" % STATS)
     print("숲 확인 %(ok)d/%(all)d, 숲 방송 중 %(on)d" % SOOP_STATS)
-    print("방송 기록: 시작 %(start)d, 끝 %(end)d, 놓친 방송 채움 %(catch)d %(write)s %(err)s" % BC_STATS)
+    print("방송 기록: 시작 %(start)d, 끝 %(end)d, 놓친 방송 채움 %(catch)d, 시작 시각 고침 %(fix)d %(write)s %(err)s %(backup)s" % BC_STATS,
+          "· 시작 시각 출처:", ", ".join("%s %d" % ({"info": "영상정보", "rss": "RSS", "ago": "몇분전", "seen": "처음본시각"}.get(k, k), v)
+                                     for k, v in BC_STATS["how"].items()) or "-")
     if FUN_STATS["all"]:
         print("펀네이션 확인 %(ok)d/%(all)d, 펀네이션 방송 중 %(on)d" % FUN_STATS)
     if links:
