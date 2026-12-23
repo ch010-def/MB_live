@@ -2316,7 +2316,20 @@ def bc_backup():
     return out
 
 
-def bc_update(crew, prev_data, now):
+BC_CH_FILE = "0_크루 채널"
+
+
+def bc_ch_text(crew_ch, alias):
+    """예비 스크립트(Apps Script)가 읽어 가는 크루 채널 목록. 목록 gist가 바뀌면 다음 실행 때 같이 바뀜"""
+    out = ["# 자동으로 적는 파일입니다. 고치지 마세요 (예비 확인 스크립트가 30분마다 읽어 갑니다)"]
+    for name, paths in crew_ch:
+        paths = [p for p in paths if p]
+        if name and paths:
+            out.append("%s | %s" % (alias.get(name, name), " ".join(paths)))
+    return "\n".join(out) + "\n"
+
+
+def bc_update(crew, prev_data, now, crew_ch=None):
     """방송 기록 갱신 → (사이트용 data['bc'], data['bcLive'], data['bcCheck'])"""
     token = os.environ.get("BC_GIST_TOKEN", "").strip()
     keep = (prev_data.get("bc"), prev_data.get("bcLive") or {}, prev_data.get("bcCheck"))
@@ -2436,6 +2449,8 @@ def bc_update(crew, prev_data, now):
             (datetime.fromisoformat(x["e"]) for x in segs), default=now - timedelta(days=2))
         live_now = {st.get("vid") for st in state.values()}
         for ch, who in chmap.items():
+            if who not in names:
+                continue  # 목록에서 빠진 멤버는 더 기록하지 않음 (지난 기록은 그대로 둠)
             for vid, pub in bc_rss(ch):
                 if pub < since - timedelta(hours=1) or vid in known or vid in live_now:
                     continue
@@ -2453,8 +2468,8 @@ def bc_update(crew, prev_data, now):
             if not e:
                 continue
             who = alias.get(b["n"], b["n"]) or chmap.get(b["ch"], "")
-            if not who:
-                continue
+            if not who or who not in names:
+                continue  # 목록에서 빠진 멤버는 더 기록하지 않음
             bc_put(files, who, b["ch"], bc_line(b["s"], e, b["t"], "yt", vid, b["ap"] or not b["e"]))
             known.add(vid)
             BC_STATS["catch"] += 1
@@ -2463,6 +2478,8 @@ def bc_update(crew, prev_data, now):
             gl = "확인 공백: %d/%d %02d:%02d~%d/%d %02d:%02d" % (lk.month, lk.day, lk.hour, lk.minute, nk.month, nk.day, nk.hour, nk.minute)
             nf = bc_now_file(files)
             files[nf] = files[nf].rstrip("\n") + "\n\n" + gl + "\n"
+    if crew_ch:  # 예비 스크립트용 크루 채널 목록 (멤버가 바뀌면 같이 바뀜)
+        files[BC_CH_FILE] = bc_ch_text(crew_ch, alias)
     # 4) 바뀐 파일만 Gist에 저장
     changed = {n: {"content": c} for n, c in files.items() if orig.get(n) != c}
     if changed:
@@ -2634,7 +2651,10 @@ def main():
         out_pages.append(gs)
     out_groups = out_pages[0]
     try:  # 방송 기록 (엠비크루 페이지 멤버만) — 무슨 오류가 나도 라이브 결과는 그대로 올라가게
-        bc, bc_live, bc_check = bc_update([r for g in out_groups for r in g["members"]], prev_data, datetime.now(KST))
+        crew_r = [r for g in out_groups for r in g["members"]]
+        crew_m = [m for g in pages[0]["groups"] for m in g["members"]]
+        crew_ch = [(bc_base(r.get("name")), [m["path"]] + m["subs"]) for m, r in zip(crew_m, crew_r)]
+        bc, bc_live, bc_check = bc_update(crew_r, prev_data, datetime.now(KST), crew_ch)
     except Exception as e:
         BC_STATS["err"] = "처리 오류 (%s)" % type(e).__name__
         bc, bc_live, bc_check = prev_data.get("bc"), prev_data.get("bcLive") or {}, prev_data.get("bcCheck")
