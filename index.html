@@ -312,8 +312,8 @@ html.light .cup-rank .rs.wc{color:#5b3fd6}
 .sched li.today{background:linear-gradient(90deg,rgba(76,141,255,.14),transparent);margin:0 -10px;padding:12px 10px;border-radius:12px;border-top-color:transparent}
 .sched li.today + li{border-top-color:transparent}
 .sched li.past{opacity:.4}
-.card h3.sh{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.shb{display:inline-flex;gap:6px;margin-left:auto}
+.card h3.sh{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
+.shb{display:inline-flex;gap:6px;margin-left:4px}
 .m .bcl{display:block;width:100%;max-width:100%;margin-top:2px;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:12px;line-height:1.35;cursor:pointer}
 .m .bcl .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 .m .bcl:hover{background:var(--panel-2);color:var(--ink)}
@@ -992,7 +992,7 @@ html.light body.lk-cal .switch a.calsw.cur{color:#fff;background:#6a45e0;border-
   <div id="schedule" hidden>
     <a class="back" href="#">← <i class="lv"></i>라이브 · 멤버 목록으로</a>
     <section class="card">
-      <h3 class="sh">일정<span class="shb"><button type="button" class="oldbtn bcbtn" id="bcBtn" hidden>📊 방송</button><button type="button" class="oldbtn" id="oldBtn" hidden></button></span></h3>
+      <h3 class="sh">일정<span class="shb"><button type="button" class="oldbtn" id="oldBtn" hidden></button><button type="button" class="oldbtn bcbtn" id="bcBtn" hidden>📊 방송</button></span></h3>
       <div class="bcwrap" id="bcWrap" hidden></div>
       <div class="oldwrap" id="oldWrap" hidden><div class="oldtt">지난 일정<div class="oldtabs" id="oldTabs"></div></div><ul class="sched" id="schedOld"></ul><div class="cut">어제부터</div></div>
       <ul class="sched" id="schedList"></ul>
