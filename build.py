@@ -2319,6 +2319,30 @@ def bc_backup():
 BC_CH_FILE = "0_크루 채널"
 
 
+def bc_uc(path):
+    """'channel/UC…' 모양 주소 → 채널 ID (아니면 "")"""
+    m = re.search(r"UC[\w-]{22}", path or "")
+    return m.group(0) if m else ""
+
+
+def bc_fix_head(files, who, ch):
+    """'■ 이름 (채널 모름)' 칸 제목에 채널 ID 채우기"""
+    if not (who and ch):
+        return
+    for n in list(files):
+        ls = files[n].splitlines()
+        hit = False
+        for i, ln in enumerate(ls):
+            m = BC_HEAD_RE.match(ln.strip())
+            if m and ln.strip().startswith("■") and m.group(1).strip() == who:
+                chs = re.findall(r"UC[\w-]{22}", m.group(2) or "")
+                if ch not in chs:
+                    ls[i] = "■ %s (%s)" % (who, ", ".join(chs + [ch]))
+                    hit = True
+        if hit:
+            files[n] = "\n".join(ls).rstrip("\n") + "\n"
+
+
 def bc_ch_text(crew_ch, alias):
     """예비 스크립트(Apps Script)가 읽어 가는 크루 채널 목록. 목록 gist가 바뀌면 다음 실행 때 같이 바뀜"""
     out = ["# 자동으로 적는 파일입니다. 고치지 마세요 (예비 확인 스크립트가 30분마다 읽어 갑니다)"]
@@ -2382,7 +2406,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
                     st["tries"] = st.get("tries", 0) + 1
                     continue
                 e, ap = datetime.fromisoformat(st["last"]), True  # 비공개·삭제·12시간 넘어 다시보기 없음 → 마지막으로 본 시각
-                b = bc_backup().get(st["vid"]) if gap else None  # 확인이 비었으면 예비 확인 기록으로 보충
+                b = bc_backup().get(st["vid"])  # 영상 페이지를 못 읽으면 예비 확인(유튜브 API) 기록으로 보충
                 if b and b["e"] and not b["ap"]:
                     e, ap = b["e"], False
                 elif b and (b["last"] or b["e"]) and (b["last"] or b["e"]) > e:
@@ -2390,6 +2414,10 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             else:
                 ap = False
             s = s or s0
+            if not st.get("ch"):
+                b = bc_backup().get(st["vid"])
+                st["ch"] = ch or (b and b["ch"]) or ""
+                bc_fix_head(files, who, st["ch"])
             line = bc_line(s, e, st.get("t"), "yt", st["vid"], ap)
             bc_put(files, who, st.get("ch"), line, find=lambda ln, v=st["vid"]: ("youtu.be/" + v) in ln)
             BC_STATS["end"] += 1
@@ -2419,13 +2447,39 @@ def bc_update(crew, prev_data, now, crew_ch=None):
                 t = re.sub(r"\s*https?://\S+$", "", ln.split("[유]", 1)[1]).strip()
                 bc_put(files, "", ch, bc_line(s, e, t, "yt", v.group(1)), find=lambda l, x=ln: l == x)
                 BC_STATS["end"] += 1
+    # 1-2) 끝난 시각을 '약'으로 적은 최근 방송 → 예비 확인(유튜브 API)에 정확한 시작·종료 시각이 있으면 고침
+    nf = bc_now_file(files)
+    cand = []
+    for ln in files[nf].splitlines():
+        m = BC_LINE_RE.match(ln.strip())
+        v = YTU_RE.search(ln)
+        if m and v and m.group(10) == "유" and m.group(6) and (m.group(5) or m.group(8)) and v.group(1) not in live_vids:
+            try:
+                d = datetime(bc_day(now).year, int(m.group(1)), int(m.group(2)), tzinfo=KST)
+            except ValueError:
+                continue
+            if timedelta(0) <= bc_day(now).replace(hour=0, minute=0, second=0, microsecond=0) - d <= timedelta(days=2):
+                cand.append((ln, v.group(1), re.sub(r"\s*https?://\S+", "", m.group(11) or "").strip()))
+    if cand:
+        bk = bc_backup()
+        for ln, vid, t in cand:
+            b = bk.get(vid)
+            if not b:
+                continue
+            who = alias.get(b["n"], b["n"]) or chmap.get(b["ch"], "")
+            bc_fix_head(files, who, b["ch"])  # 시각은 못 고쳐도 칸 제목의 '채널 모름'은 채움
+            if not (b["s"] and b["e"] and not b["ap"]):
+                continue
+            bc_put(files, who, b["ch"], bc_line(b["s"], b["e"], t or b["t"], "yt", vid), find=lambda l, x=ln: l == x)
+            bc_fix_head(files, who, b["ch"])
+            BC_STATS["fix"] += 1
     # 2) 새로 켠 방송
     for who, r in names.items():
         if who in state:
             continue
         if r.get("on") and r.get("video"):
             vid = r["video"]
-            ch, title = WATCH_OWNER.get(vid), ""
+            ch, title = WATCH_OWNER.get(vid) or bc_uc(r.get("vpath")), ""
             if not ch:  # 라이브 확인 때 영상 페이지를 못 읽었으면 여기서 읽음
                 ch, _, _, title, _ = bc_watch(vid)
             ch = ch or ""
