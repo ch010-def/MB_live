@@ -1314,7 +1314,8 @@ function render(full){
   var meta = $('meta'); meta.innerHTML = '';
   meta.appendChild(el('span', 'chip ' + (n ? 'live' : 'off'), n ? 'LIVE ' + n + '명' : '방송 중인 멤버 없음'));
   var ago = Math.max(0, Math.round((Date.now() - t) / 60000));
-  meta.appendChild(el('span', null, '멤버 ' + all.length + '명 · ' + hm + ' 업데이트' + (ago >= 1 ? ' (' + ago + '분 전)' : ' (방금)')));
+  var cnt = all.filter(function(m){ return !/^\s*\[대표\]/.test(m.name || ''); }).length; // [대표] 채널은 멤버 수에서 뺌
+  meta.appendChild(el('span', null, '멤버 ' + cnt + '명 · ' + hm + ' 업데이트' + (ago >= 1 ? ' (' + ago + '분 전)' : ' (방금)')));
   var rb = el('button', 'refresh', '↻ 새로고침'); rb.type = 'button'; rb.id = 'refreshBtn';
   rb.title = '가장 최근 확인 결과를 바로 불러옵니다.';
   rb.addEventListener('click', function(){ rb.disabled = true; rb.textContent = '불러오는 중…'; load(true); });
@@ -1416,12 +1417,31 @@ function render(full){
 var BC_GAP = 60, BC_MIN = 10, BC_CUT = 2, BC_LONG = 16 * 60, BC_KST = 9 * 3600e3;
 function bcK(d){ return new Date(d.getTime() + BC_KST); } // 한국 시각을 UTC 칸으로 읽기용
 function bcHM(d){ var k = bcK(d); return ('0' + k.getUTCHours()).slice(-2) + ':' + ('0' + k.getUTCMinutes()).slice(-2); }
-function bcDayOf(d){ var k = new Date(d.getTime() + BC_KST - BC_CUT * 3600e3); return {y: k.getUTCFullYear(), m: k.getUTCMonth(), d: k.getUTCDate(), w: k.getUTCDay()}; }
+// 방송 날짜: 새벽 2시 전에 켠 방송은 전날. 단, 전날이 엠비크루 방송 날(일정에 'MBCREW 시즌'·'시즌 7-1' 줄)이면 자정 넘어 켠 방송은 그날
+var BC_CREW = null;
+function bcCrewDays(){
+  if(BC_CREW) return BC_CREW;
+  BC_CREW = {};
+  try{
+    var bd = calEvents(lastData).byDay;
+    Object.keys(bd).forEach(function(k){
+      if(bd[k].some(function(e){ return (e.g === '0' || e.g === 'a') && /MBCREW\s*시즌|시즌\s*\d+\s*-\s*\d+/i.test(e.text); })) BC_CREW[k] = 1;
+    });
+  }catch(e){}
+  return BC_CREW;
+}
+function bcDayOf(d){
+  var k0 = new Date(d.getTime() + BC_KST), h = k0.getUTCHours();
+  var k = new Date(d.getTime() + BC_KST - BC_CUT * 3600e3);
+  if(h < BC_CUT && bcCrewDays()[k.getUTCFullYear() + '-' + (k.getUTCMonth() + 1) + '-' + k.getUTCDate()]) k = k0; // 엠비크루 방송 다음 날 자정 넘어 켠 방송
+  return {y: k.getUTCFullYear(), m: k.getUTCMonth(), d: k.getUTCDate(), w: k.getUTCDay()};
+}
 function bcDay(o){ return (o.m + 1) + '/' + o.d + '(' + '일월화수목금토'.charAt(o.w) + ')'; }
 function bcDur(min, ap){ var h = Math.floor(min / 60), mm = min % 60; return (ap ? '약 ' : '') + (h ? h + '시간' + (mm ? ' ' + mm + '분' : '') : mm + '분'); }
 function bcBase(n){ return String(n || '').replace(/[\[\(【][^\]\)】]*[\]\)】]/g, '').trim(); }
 var BC_CACHE = null;
-function bcAll(){ // 멤버별 방송 목록 (최근 것이 뒤)
+function bcAll(){
+  BC_CREW = null; // 멤버별 방송 목록 (최근 것이 뒤)
   if(BC_CACHE) return BC_CACHE;
   var bc = (lastData && lastData.bc) || {}, from = bc.countFrom ? new Date(bc.countFrom) : null;
   var segs = (bc.segs || []).map(function(x){ return {n: x.n, s: new Date(x.s), e: new Date(x.e), t: x.t || '', src: x.src || 'yt', ap: !!x.ap}; })
@@ -1502,7 +1522,8 @@ function bcRender(names){
   box.appendChild(nav);
   var rows = names.map(function(n){
     var L = (all[bcBase(n)] || []).filter(function(b){ return b.day.y === y && b.day.m === mo; });
-    return {n: n, L: L, min: L.reduce(function(a, b){ return a + b.min; }, 0), cnt: L.filter(function(b){ return b.cnt === true; }).length + manual(n)};
+    var days = {}; L.forEach(function(b){ if(b.cnt === true) days[b.day.d] = 1; }); // 하루 1회: 그날 몇 번을 켜든 1회
+    return {n: n, L: L, min: L.reduce(function(a, b){ return a + b.min; }, 0), cnt: Object.keys(days).length + manual(n)};
   }).sort(function(a, b){ return b.min - a.min; });
   var max = Math.max.apply(null, rows.map(function(r){ return r.min; }).concat([1]));
   if(!rows.some(function(r){ return r.min || r.cnt; })) box.appendChild(el('p', 'bcnone', '이 달에 기록된 방송이 없습니다.'));
@@ -1529,7 +1550,7 @@ function bcRender(names){
           it.appendChild(el('div', 'ti', (b.src === 'fun' ? '[펀] ' : '') + (b.t || '(제목 없음)')));
           if(b.whole) it.appendChild(el('div', 'pt', (b.split ? '이어진 노방종' : '노방종 시작') + ' · 전체 ' + bcDur(b.whole.min, b.whole.ap) + ' (새벽 2시마다 나눠서 계산)'));
           else if(b.parts.length > 1) it.appendChild(el('div', 'pt', b.parts.map(function(x){ return bcHM(x.s) + '~' + bcHM(x.e); }).join(' · ') + ' (꺼진 시간 제외)'));
-          if(b.cnt === false) it.appendChild(el('div', 'pt', '10분 미만이라 횟수에서 제외'));
+          if(b.cnt === false) it.appendChild(el('div', 'pt', '10분 미만 방송'));
           dl.appendChild(it);
         });
         list.appendChild(dl);
@@ -1538,7 +1559,7 @@ function bcRender(names){
     box.appendChild(list);
   }
   box.appendChild(el('p', 'bcnote', '방송 기록은 2026년 12월 24일부터 자동으로 기록합니다. 그 전 방송은 기록에 빠진 것이 있을 수 있고, 그 전 횟수는 일정에 체크한 기록(월 방송 체크)을 따릅니다.'));
-  box.appendChild(el('p', 'bcnote', '유튜브 방송 기준(유튜브가 꺼져 있고 펀네이션만 켠 방송은 펀네이션) · 새벽 2시 전에 켠 방송은 전날로 계산 · 1시간 안에 다시 켠 방송은 이어서 계산 · 10분 미만 방송은 횟수에서 제외 · 16시간 넘는 방송은 새벽 2시마다 나눠 날마다 1회'));
+  box.appendChild(el('p', 'bcnote', '유튜브 방송 기준(유튜브가 꺼져 있고 펀네이션만 켠 방송은 펀네이션) · 횟수는 하루 1회(10분 미만 방송만 한 날은 제외) · 새벽 2시 전에 켠 방송은 전날로 계산(엠비크루 방송 다음 날은 자정 기준) · 1시간 안에 다시 켠 방송은 이어서 계산 · 16시간 넘는 방송은 새벽 2시마다 나눠 날마다 1회'));
 }
 // "11/3(월) 17:00 내용" 또는 "11월 3일 ..." 형태면 날짜를 따로 보여주고 오늘·지난 일정을 표시
 // 일정 색 구분 표시: Gist의 [마외]·[마대]·[마타]·[마메]를 build.py가 줄 끝 ⟪외⟫ 등으로 바꿔 보내요 (화면에는 안 보이게 뗌)
