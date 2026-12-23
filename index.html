@@ -1388,8 +1388,8 @@ function render(full){
       var lb = !(m.on || m.fun) && bcLast(m.name);
       if(lb){ // 방송이 꺼져 있을 때만: 이전 방송 (칸이 좁으면 …, 누르면 전부)
         var bl = el('button', 'bcl'); bl.type = 'button';
-        var lw = lb.whole || lb; // 노방종을 날짜별로 나눈 경우에도 이전 방송 전체로
-        bl.appendChild(el('span', 'tx', bcDay(lw.day || lb.day) + ' ' + (lw.t || '') + ' · ' + bcDur(lw.min, lw.ap)));
+        var lw = lb.whole || lb, lp = lw.parts[lw.parts.length - 1] || lw; // 날짜·제목은 마지막 방송(노방종은 마지막 날), 시간은 이어진 방송 전체
+        bl.appendChild(el('span', 'tx', bcDay(lb.day) + ' ' + (lp.t || lw.t || '') + ' · ' + bcDur(lw.min, lw.ap)));
         bl.title = '이전 방송 자세히 보기';
         bl.addEventListener('click', function(ev){ ev.stopPropagation(); bcPop(bl, lb); });
         c.appendChild(bl);
@@ -1482,9 +1482,9 @@ function bcLast(name){ var L = bcAll()[bcBase(name)]; return L && L.length ? L[L
 function bcPop(anchor, b){
   var old = document.querySelector('.bcpop'); if(old){ var same = old._a === anchor; old.remove(); if(same) return; }
   var p = el('div', 'bcpop'); p._a = anchor;
-  p.appendChild(el('b', null, b.t || '(제목 없음)'));
-  var wb = b.whole || b;
-  p.appendChild(el('span', null, bcDay(wb.day || b.day) + ' ' + bcHM(wb.s) + '~' + (wb.ap ? '약 ' : '') + bcHM(wb.e) + ' · ' + bcDur(wb.min, wb.ap)));
+  var wb = b.whole || b, lp = wb.parts[wb.parts.length - 1] || wb;
+  p.appendChild(el('b', null, lp.t || wb.t || '(제목 없음)'));
+  p.appendChild(el('span', null, (b.whole ? bcDay(wb.day) + '~' + bcDay(b.day) : bcDay(b.day)) + ' ' + bcHM(wb.s) + '~' + (wb.ap ? '약 ' : '') + bcHM(wb.e) + ' · ' + bcDur(wb.min, wb.ap)));
   if(wb.parts.length > 1) wb.parts.forEach(function(x){ p.appendChild(el('small', null, bcHM(x.s) + '~' + (x.ap ? '약 ' : '') + bcHM(x.e) + ' · ' + bcDur(Math.round((x.e - x.s) / 6e4), x.ap))); });
   if(b.src === 'fun') p.appendChild(el('small', null, '펀네이션 방송'));
   document.body.appendChild(p);
