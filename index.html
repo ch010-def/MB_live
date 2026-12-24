@@ -1398,7 +1398,7 @@ function render(full){
     });
     box.appendChild(grid);
   });
-  renderSchedule(d.schedule || [], d.memo || []);
+  renderSchedule(!pg ? bcInjectSched(d.schedule || []) : (d.schedule || []), d.memo || []);
   BC_CACHE = null;
   var bcNames = []; d.groups.forEach(function(g){ g.members.forEach(function(m){ if(bcNames.indexOf(m.name) < 0) bcNames.push(m.name); }); });
   $('bcBtn').hidden = !((full.bc && full.bc.segs) || []).length || pg === 'grad';
@@ -2073,6 +2073,26 @@ function showCalImage(r){ // 그림을 먼저 보여주고, 위쪽 다운로드 
 function hideCalImage(){ $('imgView').hidden = true; document.body.style.overflow = ''; }
 $('ivX').onclick = hideCalImage;
 document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !$('imgView').hidden) hideCalImage(); });
+// 일정 칸에도 자동 방송 줄: 자동 기록 시작일부터 그날 방송한 멤버를 '갠방 :' 줄로 넣음 (그날 직접 적은 갠방 줄은 자동 줄로 바꿈, 일정이 없는 날은 날짜 칸을 새로 만듦)
+function bcInjectSched(sched){
+  var bd; try{ bd = bcDayNames(); }catch(e){ return sched; }
+  var keys = Object.keys(bd); if(!keys.length) return sched;
+  var kd = function(k){ var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
+  var out = [], cur = '', ct = 0;
+  sched.forEach(function(line){
+    var it = parseItem(line);
+    if(it.date && it.start){ cur = it.start.getFullYear() + '-' + (it.start.getMonth() + 1) + '-' + it.start.getDate(); ct = +it.start; }
+    if(bd[cur] && /^\s*갠방\s*[:：]/.test(it.text || '')) return;
+    out.push({l: line, k: cur, t: ct});
+  });
+  keys.sort(function(a, b){ return kd(a) - kd(b); }).forEach(function(k){
+    var d = kd(k), line = d.getFullYear() + '.' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'.charAt(d.getDay()) + ') 갠방 : ' + bd[k].join(' ');
+    var j = -1; out.forEach(function(x, i){ if(x.k === k) j = i; });
+    if(j < 0){ for(var i = 0; i < out.length; i++) if(out[i].t > +d){ j = i - 1; break; } if(i === out.length) j = out.length - 1; }
+    out.splice(j + 1, 0, {l: line, k: k, t: +d});
+  });
+  return out.map(function(x){ return x.l; });
+}
 function renderSchedule(sched, memo){
   var ul = $('schedList'); ul.innerHTML = '';
   var upcoming = 0;
