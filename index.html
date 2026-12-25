@@ -326,12 +326,12 @@ html.light .cup-rank .rs.wc{color:#5b3fd6}
 .bcnav b small{display:block;font-size:14px;font-weight:600;color:var(--muted)}
 .bcnav button:disabled{opacity:.3;cursor:default}
 .bcnav button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
-.bcrow{display:grid;grid-template-columns:minmax(64px,110px) 1fr 96px 44px;align-items:center;gap:10px;width:100%;padding:9px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;text-align:left;cursor:pointer}
+.bcrow{display:grid;grid-template-columns:minmax(64px,170px) 1fr 96px 44px;align-items:center;gap:10px;width:100%;padding:9px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;text-align:left;cursor:pointer}
 .bcrow:hover,.bcrow.sel{background:var(--panel);border-radius:8px}
 .bcrow.zero{color:var(--muted)}
 .bcrow.gone{opacity:.6}
 .bcgone{margin:14px 8px 4px;font-size:14px;font-weight:700;color:var(--muted)}
-.bcrow .nm{font-weight:700;word-break:keep-all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcrow .nm{font-weight:700;word-break:keep-all;overflow-wrap:anywhere;white-space:normal;line-height:1.35}
 .bcrow .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .bcrow .bar i{display:block;height:100%;border-radius:4px;background:#e0475e}
 .bcrow .tt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}

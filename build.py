@@ -2357,6 +2357,32 @@ def bc_ch_text(crew_ch, alias):
     return "\n".join(out) + "\n"
 
 
+def bc_member_alias(crew, segs, alias):
+    """멤버 목록의 '별명' 줄 → 예명을 바꾼 멤버의 예전 이름 기록을 지금 이름으로 이어 줌 (예: 별명 지민 → 아가지민)"""
+    seen = {x["n"] for x in segs}
+    for r in crew:
+        b = bc_base(r.get("name"))
+        for a in r.get("alias") or []:
+            a = bc_base(a)
+            if a and a != b and a in seen and a not in alias:
+                alias[a] = b
+    return alias
+
+
+def bc_rename(segs, chmap, alias):
+    def f(n):
+        for _ in range(5):
+            if n not in alias or alias[n] == n:
+                break
+            n = alias[n]
+        return n
+    for x in segs:
+        x["n"] = f(x["n"])
+    for k in list(chmap):
+        chmap[k] = f(chmap[k])
+    return f
+
+
 def bc_update(crew, prev_data, now, crew_ch=None):
     """방송 기록 갱신 → (사이트용 data['bc'], data['bcLive'], data['bcCheck'])"""
     token = os.environ.get("BC_GIST_TOKEN", "").strip()
@@ -2375,7 +2401,9 @@ def bc_update(crew, prev_data, now, crew_ch=None):
     orig = dict(files)
     bc_rollover(files, now)
     segs, chmap, alias = bc_parse(files)
-    state = dict(prev_data.get("bcLive") or {})
+    bc_member_alias(crew, segs, alias)
+    rn = bc_rename(segs, chmap, alias)
+    state = {rn(k): v for k, v in (prev_data.get("bcLive") or {}).items()}
     last = None
     try:
         last = datetime.fromisoformat(prev_data.get("bcCheck")) if prev_data.get("bcCheck") else None
@@ -2385,7 +2413,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
     names = {}
     for r in crew:
         b = bc_base(r.get("name"))
-        names[alias.get(b, b)] = r
+        names[rn(b)] = r
     known = set(YTU_RE.findall("\n".join(files.values())))
     # 1) 방송 끝남 / 계속 중
     for who, st in list(state.items()):
@@ -2473,7 +2501,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             b = bk.get(vid)
             if not b:
                 continue
-            who = alias.get(b["n"], b["n"]) or chmap.get(b["ch"], "")
+            who = rn(b["n"]) if b["n"] else chmap.get(b["ch"], "")
             bc_fix_head(files, who, b["ch"])  # 시각은 못 고쳐도 칸 제목의 '채널 모름'은 채움
             if not (b["s"] and b["e"] and not b["ap"]):
                 continue
@@ -2531,7 +2559,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             e = b["e"] or b["last"]
             if not e:
                 continue
-            who = alias.get(b["n"], b["n"]) or chmap.get(b["ch"], "")
+            who = rn(b["n"]) if b["n"] else chmap.get(b["ch"], "")
             if not who or who not in names:
                 continue  # 목록에서 빠진 멤버는 더 기록하지 않음
             bc_put(files, who, b["ch"], bc_line(b["s"], e, b["t"], "yt", vid, b["ap"] or not b["e"]))
@@ -2554,6 +2582,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             BC_STATS["err"] = "Gist 저장 실패 (%s)" % type(e).__name__
             return keep[0], state, now.isoformat()
     segs, _, _ = bc_parse(files)
+    bc_rename(segs, {}, alias)
     return {"segs": segs, "countFrom": BC_COUNT_FROM}, state, now.isoformat()
 
 
