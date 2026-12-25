@@ -2319,6 +2319,10 @@ def bc_backup():
 BC_CH_FILE = "0_크루 채널"
 
 
+def BC_BACKUP_URL_SET():
+    return bool(os.environ.get("BC_BACKUP_URL"))
+
+
 def bc_uc(path):
     """'channel/UC…' 모양 주소 → 채널 ID (아니면 "")"""
     m = re.search(r"UC[\w-]{22}", path or "")
@@ -2414,6 +2418,9 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             else:
                 ap = False
             s = s or s0
+            bt = (bc_backup().get(st["vid"]) or {}).get("t") if BC_BACKUP_URL_SET() else ""
+            if bt:
+                st["t"] = bt  # 방송 중에 바꾼 제목 → 예비 확인(유튜브 API)이 마지막으로 본 제목으로
             if not st.get("ch"):
                 b = bc_backup().get(st["vid"])
                 st["ch"] = ch or (b and b["ch"]) or ""
@@ -2470,7 +2477,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             bc_fix_head(files, who, b["ch"])  # 시각은 못 고쳐도 칸 제목의 '채널 모름'은 채움
             if not (b["s"] and b["e"] and not b["ap"]):
                 continue
-            bc_put(files, who, b["ch"], bc_line(b["s"], b["e"], t or b["t"], "yt", vid), find=lambda l, x=ln: l == x)
+            bc_put(files, who, b["ch"], bc_line(b["s"], b["e"], b["t"] or t, "yt", vid), find=lambda l, x=ln: l == x)
             bc_fix_head(files, who, b["ch"])
             BC_STATS["fix"] += 1
     # 2) 새로 켠 방송
@@ -2493,6 +2500,9 @@ def bc_update(crew, prev_data, now, crew_ch=None):
                 known.add(vid)
             BC_STATS["start"] += 1
         elif r.get("fun"):
+            fv = re.search(r"/live/([\w-]{6,20})/?$", r["fun"])
+            if fv and fv.group(1) != "broadcast" and fv.group(1) in known:
+                continue  # 펀네이션이 이미 끝난 유튜브 방송을 아직 틀어 주는 것 → 펀네이션 방송 아님
             title = r.get("live_title") or ""
             state[who] = {"src": "fun", "s": now.isoformat(), "t": title, "last": now.isoformat()}
             bc_put(files, who, "", bc_line(now, None, title, "fun"))

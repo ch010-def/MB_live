@@ -1447,7 +1447,7 @@ function bcAll(){
   if(BC_CACHE) return BC_CACHE;
   var bc = (lastData && lastData.bc) || {}, from = bc.countFrom ? new Date(bc.countFrom) : null;
   var segs = (bc.segs || []).map(function(x){ return {n: x.n, s: new Date(x.s), e: new Date(x.e), t: x.t || '', src: x.src || 'yt', ap: !!x.ap}; })
-    .filter(function(x){ return !isNaN(x.s) && !isNaN(x.e) && x.e >= x.s; }).sort(function(a, b){ return a.s - b.s; });
+    .filter(function(x){ return !isNaN(x.s) && !isNaN(x.e) && x.e >= x.s && !(x.src === 'fun' && x.e - x.s < 6e4); }) // 유튜브가 끝난 직후 펀네이션에 잠깐 남은 0분 기록은 뺌.sort(function(a, b){ return a.s - b.s; });
   var by = {};
   segs.forEach(function(x){
     var L = by[x.n] || (by[x.n] = []), last = L[L.length - 1];
