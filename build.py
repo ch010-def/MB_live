@@ -2031,7 +2031,7 @@ BC_COUNT_FROM = "2026-12-24T02:00:00+09:00"   # 이 시각부터 켠 방송만 �
 BC_GAP_MIN = 15                                 # 확인 간격이 이보다 길면 '확인 공백'으로 적고 놓친 방송을 다시 찾음
 BC_CUT = timedelta(hours=2)                     # 새벽 2시 전에 켠 방송은 전날 방송
 BC_STATS = {"start": 0, "end": 0, "catch": 0, "fix": 0, "how": {}, "write": "", "err": "", "backup": ""}
-BC_LINE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})\([^)]*\)\s+(\d{1,2}):(\d{2})~\s*(약\s*)?(?:(\d{1,2}):(\d{2})\s+(약\s*)?((?:\d+시간)?\s*(?:\d+분)?)|방송\s*중)\s*\[(유|펀)\]\s?(.*)$")
+BC_LINE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})\([^)]*\)\s+(\d{1,2}):(\d{2})~\s*(약\s*)?(?:(\d{1,2}):(\d{2})\s+(약\s*)?((?:\d+시간)?\s*(?:\d+분)?)|방송\s*중)\s*\[(유|펀|숲)\]\s?(.*)$")  # [숲]: 직접 적은 숲 방송 (자동 확인은 안 함)
 BC_HEAD_RE = re.compile(r"^■\s*(.+?)\s*(?:\(([^)]*)\))?\s*$")
 BC_MONTH_RE = re.compile(r"^(\d{4})년\s*(\d{1,2})월\s*$")
 BC_ALIAS_RE = re.compile(r"^같은\s*사람\s*[:：]\s*(.+?)\s*=\s*(.+?)\s*$")
@@ -2140,7 +2140,7 @@ def bc_parse(files):
             e = s + timedelta(minutes=mins)
             title = re.sub(r"\s*https?://\S+", "", m.group(11) or "").strip()  # 주소는 사이트로 안 보냄 (제목 속 주소도)
             segs.append({"n": who, "s": s.isoformat(timespec="minutes"), "e": e.isoformat(timespec="minutes"),
-                         "t": title, "src": "fun" if m.group(10) == "펀" else "yt",
+                         "t": title, "src": {"펀": "fun", "숲": "soop"}.get(m.group(10), "yt"),
                          "ap": 1 if (m.group(5) or m.group(8)) else 0})
     segs.sort(key=lambda x: x["s"])
     return segs, chmap, alias

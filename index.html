@@ -1412,7 +1412,7 @@ function render(full){
 }
 
 // ── 방송 기록 (유튜브, 유튜브가 꺼져 있고 펀네이션만 켠 방송은 펀네이션) ──
-// data.bc.segs: [{n: 직급 뗀 이름, s: '2026-12-22T20:03+09:00', e: …, t: 제목, src: 'yt'|'fun', ap: 1(시각 추정)}] (영상 주소는 없음)
+// data.bc.segs: [{n: 직급 뗀 이름, s: '2026-12-22T20:03+09:00', e: …, t: 제목, src: 'yt'|'fun'|'soop', ap: 1(시각 추정)}] (영상 주소는 없음)
 // 꺼진 뒤 1시간 안에 다시 켜면 같은 방송(꺼진 시간은 빼고 더함) · 새벽 2시 전에 켠 방송은 전날 방송
 // 10분 미만은 횟수에서 뺌 · 16시간 넘는 방송은 새벽 2시마다 나눠 날마다 1회 (엠비크루 공식 채널은 제외)
 // 횟수는 data.bc.countFrom(2026. 12. 24. 02:00)부터 켠 방송만 자동으로 셈 (그 전 횟수는 일정에 적은 월 방송 체크)
@@ -1447,7 +1447,8 @@ function bcAll(){
   if(BC_CACHE) return BC_CACHE;
   var bc = (lastData && lastData.bc) || {}, from = bc.countFrom ? new Date(bc.countFrom) : null;
   var segs = (bc.segs || []).map(function(x){ return {n: x.n, s: new Date(x.s), e: new Date(x.e), t: x.t || '', src: x.src || 'yt', ap: !!x.ap}; })
-    .filter(function(x){ return !isNaN(x.s) && !isNaN(x.e) && x.e >= x.s && !(x.src === 'fun' && x.e - x.s < 6e4); }) // 유튜브가 끝난 직후 펀네이션에 잠깐 남은 0분 기록은 뺌.sort(function(a, b){ return a.s - b.s; });
+    .filter(function(x){ return !isNaN(x.s) && !isNaN(x.e) && x.e >= x.s && !(x.src === 'fun' && x.e - x.s < 6e4); }) // 0분 펀네이션 기록(유튜브가 끝난 직후 잠깐 남은 것)은 뺌
+    .sort(function(a, b){ return a.s - b.s; });
   var by = {};
   segs.forEach(function(x){
     var L = by[x.n] || (by[x.n] = []), last = L[L.length - 1];
@@ -1487,6 +1488,7 @@ function bcPop(anchor, b){
   p.appendChild(el('span', null, (b.whole ? bcDay(wb.day) + '~' + bcDay(b.day) : bcDay(b.day)) + ' ' + bcHM(wb.s) + '~' + (wb.ap ? '약 ' : '') + bcHM(wb.e) + ' · ' + bcDur(wb.min, wb.ap)));
   if(wb.parts.length > 1) wb.parts.forEach(function(x){ p.appendChild(el('small', null, bcHM(x.s) + '~' + (x.ap ? '약 ' : '') + bcHM(x.e) + ' · ' + bcDur(Math.round((x.e - x.s) / 6e4), x.ap))); });
   if(b.src === 'fun') p.appendChild(el('small', null, '펀네이션 방송'));
+  if(b.src === 'soop') p.appendChild(el('small', null, '숲 방송'));
   document.body.appendChild(p);
   var r = anchor.getBoundingClientRect(), w = p.offsetWidth;
   p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
@@ -1557,7 +1559,7 @@ function bcRender(names){
           hd.appendChild(el('span', 'tm', bcHM(b.s) + '~' + (b.ap ? '약 ' : '') + bcHM(b.e)));
           hd.appendChild(el('span', 'du', bcDur(b.min, b.ap)));
           it.appendChild(hd);
-          it.appendChild(el('div', 'ti', (b.src === 'fun' ? '[펀] ' : '') + (b.t || '(제목 없음)')));
+          it.appendChild(el('div', 'ti', (b.src === 'fun' ? '[펀] ' : b.src === 'soop' ? '[숲] ' : '') + (b.t || '(제목 없음)')));
           if(b.whole) it.appendChild(el('div', 'pt', (b.split ? '이어진 노방종' : '노방종 시작') + ' · 전체 ' + bcDur(b.whole.min, b.whole.ap) + ' (새벽 2시마다 나눠서 계산)'));
           else if(b.parts.length > 1) it.appendChild(el('div', 'pt', b.parts.map(function(x){ return bcHM(x.s) + '~' + bcHM(x.e); }).join(' · ') + ' (꺼진 시간 제외)'));
           if(b.cnt === false) it.appendChild(el('div', 'pt', '10분 미만 방송'));
