@@ -1377,7 +1377,7 @@ function render(full){
       more.addEventListener('click', function(){ openSheet(m); });
       var btns = el('div','mbtns');
       btns.appendChild(more);
-      var pe = pics[nameKey(m.name)], imgs = pe && pe.imgs && pe.imgs.length ? pe.imgs.slice(0, 30) : null;
+      var pe = pics[nameKey(m.name)] || (m.alias || []).map(function(a){ return pics[nameKey(a)]; }).filter(Boolean)[0], imgs = pe && pe.imgs && pe.imgs.length ? pe.imgs.slice(0, 30) : null;
       if(imgs){ // 목록의 '멤버 사진'에 적은 엠비크루 멤버만 사진 아이콘
         var pb = el('button','picbtn'); pb.type = 'button'; pb.title = '사진 보기'; pb.setAttribute('aria-label', m.name + ' 사진 보기');
         pb.innerHTML = PIC_ICON;
