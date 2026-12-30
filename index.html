@@ -1697,6 +1697,7 @@ function cupMarker(full){
   if(!keys.length && !evs.length) return null;
   return function(day, text){
     var tx = sq(text);
+    if(tx.indexOf('마범대') < 0) return false; // 대회 색은 마범대가 나오는 경기만 (다른 대학끼리 경기는 보통 일정 색)
     if(keys.some(function(k){ return tx.indexOf(k) >= 0; })) return true;
     return evs.some(function(e){ return day >= e.s && day <= e.e && tx.indexOf(e.t) >= 0; });
   };
@@ -1733,7 +1734,7 @@ function calEvents(full, noBc){
       if(seen[id]){ if(seen[id].g !== String(gi)) seen[id].g = 'a'; return; } // [공] 일정: 두 그룹에 다 있으면 한 번만, 두 색으로 (같은 그룹 안에서 겹친 줄은 그냥 한 번)
       // 색 구분 표시가 있으면 그대로 (대 = 대회), 없으면 대회 Gist·대회 이름으로 자동 판단
       var ev = {g: String(gi), time: tm, text: text, solo: solo, o: gi * 10000 + li, end: isEndLine(text), kind: it.kind,
-                cup: it.kind ? it.kind === '대' : (!solo && !!isCup && isCup(cur.start, text))};
+                cup: it.kind ? (it.kind === '대' && /마범대/.test(text)) : (!solo && !!isCup && isCup(cur.start, text))}; // 대회 색은 마범대가 나오는 경기만
       seen[id] = ev;
       for(var d = new Date(cur.start); d <= cur.end; d.setDate(d.getDate() + 1)){
         (byDay[dkey(d)] = byDay[dkey(d)] || []).push(ev);
@@ -1951,6 +1952,10 @@ function calImage(full, Y, Mo, f){
       .map(function(o){ return o.e; });
   }
   var cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  function graphemes(t){ // 🆚 뒤의 그림 글자 표시(FE0F)가 다음 줄로 떨어지면 🆚가 흑백으로 나와서, 한 글자로 묶어 둠
+    try{ if(window.Intl && Intl.Segmenter) return Array.from(new Intl.Segmenter('ko', {granularity: 'grapheme'}).segment(t), function(x){ return x.segment; }); }catch(e){}
+    return Array.from(t).reduce(function(a, ch){ if(/[\uFE0F\u200D]/.test(ch) && a.length) a[a.length - 1] += ch; else a.push(ch); return a; }, []);
+  }
   function wrap(text, w){ // 띄어쓰기 단위로 줄 바꿈 (한 단어가 칸보다 길 때만 글자 단위)
     var out = [], line = '', fits = function(t){ return ctx.measureText(t).width <= w; };
     text.split(/(\s+)/).forEach(function(word){
@@ -1960,11 +1965,11 @@ function calImage(full, Y, Mo, f){
       if(!word.trim()) return;
       if(fits(word)){ line = word; return; }
       // 'VS'·'🆚'·'x'·':' 앞뒤에서 먼저 끊어 봄 (마범대VS소병대 → 마범대VS / 소병대), 그래도 길면 글자 단위
-      word.split(/(?<=VS|vs|\u{1F19A}|[x×:/])|(?=VS|vs|\u{1F19A})/u).forEach(function(part){
+      word.split(/(?<=VS|vs|\u{1F19A}\uFE0F|\u{1F19A}(?!\uFE0F)|[x×:/])|(?=VS|vs|\u{1F19A})/u).forEach(function(part){
         if(fits(line + part)){ line += part; return; }
         if(line){ out.push(line); line = ''; }
         if(fits(part)){ line = part; return; }
-        Array.from(part).forEach(function(ch){ if(!fits(line + ch) && line){ out.push(line); line = ch; } else line += ch; });
+        graphemes(part).forEach(function(ch){ if(!fits(line + ch) && line){ out.push(line); line = ch; } else line += ch; });
       });
     });
     if(line.trim()) out.push(line.replace(/\s+$/, ''));
