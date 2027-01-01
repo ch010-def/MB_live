@@ -2404,6 +2404,15 @@ def bc_update(crew, prev_data, now, crew_ch=None):
     bc_member_alias(crew, segs, alias)
     rn = bc_rename(segs, chmap, alias)
     state = {rn(k): v for k, v in (prev_data.get("bcLive") or {}).items()}
+    yt_end = {}  # 멤버별 마지막 유튜브 방송이 끝난 시각 (끝난 직후 펀네이션에 잠깐 남는 것을 거르려고)
+    for x in segs:
+        if x.get("src") == "yt" and x.get("e"):
+            try:
+                t = datetime.fromisoformat(x["e"])
+                if x["n"] not in yt_end or t > yt_end[x["n"]]:
+                    yt_end[x["n"]] = t
+            except ValueError:
+                pass
     last = None
     try:
         last = datetime.fromisoformat(prev_data.get("bcCheck")) if prev_data.get("bcCheck") else None
@@ -2454,6 +2463,7 @@ def bc_update(crew, prev_data, now, crew_ch=None):
                 st["ch"] = ch or (b and b["ch"]) or ""
                 bc_fix_head(files, who, st["ch"])
             line = bc_line(s, e, st.get("t"), "yt", st["vid"], ap)
+            yt_end[who] = max(e, datetime.fromisoformat(st["last"]))
             bc_put(files, who, st.get("ch"), line, find=lambda ln, v=st["vid"]: ("youtu.be/" + v) in ln)
             BC_STATS["end"] += 1
             del state[who]
@@ -2531,6 +2541,8 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             fv = re.search(r"/live/([\w-]{6,20})/?$", r["fun"])
             if fv and fv.group(1) != "broadcast" and fv.group(1) in known:
                 continue  # 펀네이션이 이미 끝난 유튜브 방송을 아직 틀어 주는 것 → 펀네이션 방송 아님
+            if who in yt_end and now - yt_end[who] < timedelta(minutes=20):
+                continue  # 유튜브를 끈 지 20분 안 → 펀네이션에 잠깐 남아 있는 것으로 보고 안 적음 (계속 켜져 있으면 그 뒤에 적음)
             title = r.get("live_title") or ""
             state[who] = {"src": "fun", "s": now.isoformat(), "t": title, "last": now.isoformat()}
             bc_put(files, who, "", bc_line(now, None, title, "fun"))
