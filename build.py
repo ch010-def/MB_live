@@ -2094,9 +2094,14 @@ def bc_find_gist(token):
     return None, None
 
 
+BC_SPLIT_RE = re.compile(r"^(\d{1,2})/(\d{1,2})\([^)]*\)\s+(\d{1,2}):(\d{2})\s*나눔\s*$")  # 1/3(일) 06:00 나눔 → 이어진 방송도 이 시각에서 둘로 (실제 날짜·시각)
+BC_SPLITS = []
+
+
 def bc_parse(files):
     """Gist 파일 전부 → 사이트용 기록 [{n, s, e, t, src, ap}] (영상 주소는 뺌) + 진행 중 줄 + 채널→이름"""
     alias, segs, chmap = {}, [], {}
+    del BC_SPLITS[:]
     for body in files.values():
         for ln in body.splitlines():
             m = BC_ALIAS_RE.match(ln.strip())
@@ -2116,6 +2121,15 @@ def bc_parse(files):
                 who = alias.get(m.group(1).strip(), m.group(1).strip())
                 for ch in re.findall(r"UC[\w-]{22}", m.group(2) or ""):
                     chmap[ch] = who
+                continue
+            m = BC_SPLIT_RE.match(t)
+            if m and who and y:
+                M = int(m.group(1))
+                try:
+                    c = datetime(y - 1 if (M == 12 and mo == 1) else y, M, int(m.group(2)), int(m.group(3)), int(m.group(4)), tzinfo=KST)
+                    BC_SPLITS.append({"n": who, "t": c.isoformat(timespec="minutes")})
+                except ValueError:
+                    pass
                 continue
             m = BC_LINE_RE.match(t)
             if not (m and who and y):
@@ -2595,7 +2609,9 @@ def bc_update(crew, prev_data, now, crew_ch=None):
             return keep[0], state, now.isoformat()
     segs, _, _ = bc_parse(files)
     bc_rename(segs, {}, alias)
-    return {"segs": segs, "countFrom": BC_COUNT_FROM}, state, now.isoformat()
+    cuts = [dict(x) for x in BC_SPLITS]
+    bc_rename(cuts, {}, alias)
+    return {"segs": segs, "cuts": cuts, "countFrom": BC_COUNT_FROM}, state, now.isoformat()
 
 
 def main():
